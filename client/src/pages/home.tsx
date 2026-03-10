@@ -4,12 +4,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useUser } from "@/hooks/use-user";
-import { useTheme } from "@/components/ThemeProvider";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import {
   Youtube, FileText, MessageSquare, BookOpen, FlipHorizontal,
   HelpCircle, Network, Wand2, Sparkles, BrainCircuit, ArrowRight,
-  CheckCircle, Moon, Sun, Menu, X, LogOut, ChevronDown, Image,
+  CheckCircle, Menu, X, LogOut, ChevronDown, Image,
   Zap, Shield, Users, Globe, Cpu, Play,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -57,7 +56,6 @@ export default function HomePage() {
   const [urlInput, setUrlInput] = useState("");
   const [, setLocation] = useLocation();
   const { user } = useUser();
-  const { theme, toggleTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   async function handleLogout() {
@@ -93,10 +91,6 @@ export default function HomePage() {
           </nav>
 
           <div className="flex items-center gap-2">
-            <button onClick={toggleTheme} className="p-2 rounded-lg hover:bg-accent transition-colors text-muted-foreground hover:text-foreground" data-testid="button-toggle-theme-nav">
-              {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
-
             {user ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>

@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useUser } from "@/hooks/use-user";
-import { useTheme } from "@/components/ThemeProvider";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -28,8 +27,6 @@ import {
   LogOut,
   Menu,
   X,
-  Moon,
-  Sun,
   BrainCircuit,
   Sparkles,
   FlipHorizontal,
@@ -237,7 +234,6 @@ function NotificationBell() {
 export function AppLayout({ children }: Props) {
   const [location] = useLocation();
   const { user } = useUser();
-  const { theme, toggleTheme } = useTheme();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const isAdmin = user?.role === "superadmin" || user?.role === "workspaceadmin" || user?.role === "agent";
@@ -353,11 +349,6 @@ export function AppLayout({ children }: Props) {
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52">
-            <DropdownMenuItem onClick={toggleTheme}>
-              {theme === "dark" ? <Sun className="w-4 h-4 mr-2" /> : <Moon className="w-4 h-4 mr-2" />}
-              {theme === "dark" ? "Light Mode" : "Dark Mode"}
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
               <Link href="/settings"><a className="w-full flex items-center"><Settings className="w-4 h-4 mr-2" />Settings</a></Link>
             </DropdownMenuItem>
@@ -404,9 +395,6 @@ export function AppLayout({ children }: Props) {
             <span className="font-bold text-sm">AstraGpt</span>
           </div>
           <NotificationBell />
-          <button onClick={toggleTheme} className="p-1.5 rounded-md hover:bg-accent" data-testid="button-toggle-theme">
-            {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-          </button>
         </header>
 
         {/* Desktop header with notification bell */}

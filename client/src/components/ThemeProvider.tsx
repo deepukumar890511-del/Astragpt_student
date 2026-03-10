@@ -1,44 +1,20 @@
-import { createContext, useContext, useEffect, useState } from "react";
-
-export type Theme = "dark" | "light" | "midnight" | "amber";
+import { createContext, useContext, useEffect } from "react";
 
 type ThemeContextType = {
-  theme: Theme;
-  toggleTheme: () => void;
-  setTheme: (t: Theme) => void;
+  theme: "dark";
 };
 
-const ThemeContext = createContext<ThemeContextType>({
-  theme: "light",
-  toggleTheme: () => {},
-  setTheme: () => {},
-});
+const ThemeContext = createContext<ThemeContextType>({ theme: "dark" });
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>(() => {
-    if (typeof window !== "undefined") {
-      return (localStorage.getItem("astragpt-theme") as Theme) || "light";
-    }
-    return "light";
-  });
-
   useEffect(() => {
-    const root = document.documentElement;
-    root.classList.remove("dark", "light", "midnight", "amber");
-    root.classList.add(theme);
-    localStorage.setItem("astragpt-theme", theme);
-  }, [theme]);
-
-  function setTheme(t: Theme) {
-    setThemeState(t);
-  }
-
-  function toggleTheme() {
-    setThemeState((prev) => (prev === "light" ? "dark" : "light"));
-  }
+    document.documentElement.classList.remove("light", "midnight", "amber");
+    document.documentElement.classList.add("dark");
+    localStorage.setItem("astragpt-theme", "dark");
+  }, []);
 
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme, setTheme }}>
+    <ThemeContext.Provider value={{ theme: "dark" }}>
       {children}
     </ThemeContext.Provider>
   );

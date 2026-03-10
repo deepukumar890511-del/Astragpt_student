@@ -2,7 +2,6 @@ import { useState, useRef } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useUser } from "@/hooks/use-user";
 import { AppLayout } from "@/components/AppLayout";
-import { useTheme, type Theme } from "@/components/ThemeProvider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -27,18 +26,12 @@ const planColors: Record<string, string> = {
   ultra: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300",
 };
 
-const THEMES: { value: Theme; label: string; preview: string; icon: string; desc: string }[] = [
-  { value: "midnight", label: "Night Mode", preview: "bg-indigo-950 border-indigo-800", icon: "🌌", desc: "Dark indigo interface" },
-  { value: "amber", label: "Amber Mode", preview: "bg-amber-50 border-amber-300", icon: "🌅", desc: "Warm golden tones" },
-];
-
 function formatDate(d: string) {
   return new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
 export default function SettingsPage() {
   const { user } = useUser();
-  const { theme, setTheme } = useTheme();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -290,41 +283,21 @@ export default function SettingsPage() {
             <Card className="border-card-border">
               <CardHeader>
                 <CardTitle>Appearance</CardTitle>
-                <CardDescription>Choose your preferred color theme</CardDescription>
+                <CardDescription>AstraGpt uses the GlassDash dark green design</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  {THEMES.map((t) => (
-                    <button
-                      key={t.value}
-                      onClick={() => setTheme(t.value)}
-                      className={cn(
-                        "flex flex-col items-center gap-3 p-5 rounded-2xl border-2 transition-all relative overflow-hidden",
-                        theme === t.value
-                          ? "border-primary bg-primary/5 shadow-md"
-                          : "border-border hover:border-primary/40 hover:bg-accent/40"
-                      )}
-                      data-testid={`button-theme-${t.value}`}
-                    >
-                      <div className={cn("w-full h-14 rounded-xl border-2", t.preview)} />
-                      <div className="text-center">
-                        <div className="flex items-center justify-center gap-1.5 mb-0.5">
-                          <span className="text-xl">{t.icon}</span>
-                          <span className="text-sm font-semibold text-foreground">{t.label}</span>
-                        </div>
-                        <p className="text-xs text-muted-foreground">{t.desc}</p>
-                      </div>
-                      {theme === t.value && (
-                        <div className="absolute top-2.5 right-2.5">
-                          <CheckCircle2 className="w-4 h-4 text-primary" />
-                        </div>
-                      )}
-                    </button>
-                  ))}
+                <div className="flex items-center gap-4 p-5 rounded-2xl border-2 border-primary bg-primary/5">
+                  <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-emerald-800 to-green-900 border-2 border-emerald-500/40 flex items-center justify-center flex-shrink-0">
+                    <span className="text-2xl">🌿</span>
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="text-sm font-semibold text-foreground">GlassDash Forest Green</span>
+                      <CheckCircle2 className="w-4 h-4 text-primary" />
+                    </div>
+                    <p className="text-xs text-muted-foreground">Deep forest green glass design — the only theme for AstraGpt.</p>
+                  </div>
                 </div>
-                <p className="text-xs text-center text-muted-foreground">
-                  Night Mode and Amber are available. More themes coming soon.
-                </p>
               </CardContent>
             </Card>
           </TabsContent>
