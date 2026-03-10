@@ -7,7 +7,8 @@ A full-featured AI productivity and learning platform similar to NoteGPT, built 
 - **Frontend**: React + TypeScript + Vite, TanStack Query, Wouter routing, Shadcn UI, Tailwind CSS
 - **Backend**: Node.js + Express + TypeScript
 - **Database**: PostgreSQL via Drizzle ORM
-- **AI**: OpenRouter API (GPT-3.5/4, Claude, etc.) + OpenAI for images
+- **AI**: OpenRouter API (Qwen3 primary, Nemotron fallback) + OpenAI for images
+- **Transcripts**: yt-dlp (system package, v2026.03.03) for YouTube caption extraction
 
 ## Stack
 - `shared/schema.ts` — Drizzle schema + Zod insert schemas + TypeScript types

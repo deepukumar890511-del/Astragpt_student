@@ -3,6 +3,14 @@ import { createServer, type Server } from "http";
 import session from "express-session";
 import { storage } from "./storage";
 import bcrypt from "bcryptjs";
+import { execFile } from "child_process";
+import { promisify } from "util";
+import { readFile, unlink } from "fs/promises";
+import { existsSync } from "fs";
+import { join } from "path";
+import os from "os";
+
+const execFileAsync = promisify(execFile);
 
 declare module "express-session" {
   interface SessionData { userId?: number; }
@@ -36,29 +44,35 @@ async function requireSuperAdmin(req: Request, res: Response, next: NextFunction
 
 // ─── AI Helper ───────────────────────────────────────────────────────────────
 async function callAI(prompt: string, settings: Record<string, string>, systemPrompt?: string): Promise<string> {
-  const apiKey = settings.openrouter_api_key;
-  if (!apiKey) {
-    return `[Demo mode — configure OpenRouter API key in admin settings for real AI]\n\n${generateDemoResponse(prompt)}`;
-  }
+  // Use the built-in OpenRouter key first; fall back to admin-configured key
   try {
-    const messages: any[] = [];
-    if (systemPrompt) messages.push({ role: "system", content: systemPrompt });
-    messages.push({ role: "user", content: prompt });
-    const resp = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-        "HTTP-Referer": "https://astragpt.ai",
-        "X-Title": "AstraGpt",
-      },
-      body: JSON.stringify({ model: "openai/gpt-3.5-turbo", messages, max_tokens: 3000 }),
-    });
-    if (!resp.ok) throw new Error(`AI API error: ${resp.status}`);
-    const data = await resp.json() as any;
-    return data.choices?.[0]?.message?.content || "No response";
-  } catch (e: any) {
-    throw new Error(e.message);
+    return await callOpenRouter(prompt, systemPrompt);
+  } catch {
+    // Fallback: try admin-configured key
+    const apiKey = settings.openrouter_api_key;
+    if (!apiKey) {
+      return generateDemoResponse(prompt);
+    }
+    try {
+      const messages: any[] = [];
+      if (systemPrompt) messages.push({ role: "system", content: systemPrompt });
+      messages.push({ role: "user", content: prompt });
+      const resp = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+          "HTTP-Referer": "https://astragpt.ai",
+          "X-Title": "AstraGpt",
+        },
+        body: JSON.stringify({ model: "openai/gpt-3.5-turbo", messages, max_tokens: 3000 }),
+      });
+      if (!resp.ok) throw new Error(`AI API error: ${resp.status}`);
+      const data = await resp.json() as any;
+      return data.choices?.[0]?.message?.content || "No response";
+    } catch (e: any) {
+      return generateDemoResponse(prompt);
+    }
   }
 }
 
@@ -71,37 +85,267 @@ function generateDemoResponse(prompt: string): string {
   return `Here is a helpful response to your request about "${prompt.slice(0, 60)}":\n\nThis is a demonstration response. To enable real AI capabilities, please configure your OpenRouter API key in the Admin Panel → Settings.\n\nThe platform supports various AI models through OpenRouter including GPT-3.5, GPT-4, Claude, and more.`;
 }
 
-async function getYoutubeTranscript(videoUrl: string, language: string): Promise<{ transcript: string; videoTitle: string; timestamps: any[] }> {
-  const match = videoUrl.match(/(?:v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
-  if (!match) throw new Error("Invalid YouTube URL");
-  const videoId = match[1];
-  try {
-    const resp = await fetch(`https://www.youtube.com/watch?v=${videoId}`, { headers: { "User-Agent": "Mozilla/5.0" } });
-    const html = await resp.text();
-    const titleMatch = html.match(/<title>(.*?)<\/title>/);
-    const videoTitle = titleMatch ? titleMatch[1].replace(" - YouTube", "").trim() : "YouTube Video";
-    const ttResp = await fetch(`https://www.youtube.com/api/timedtext?v=${videoId}&lang=${language}&fmt=json3`);
-    if (ttResp.ok) {
-      const ttData = await ttResp.json() as any;
-      if (ttData?.events?.length > 0) {
-        const timestamps: any[] = [];
-        const lines: string[] = [];
-        ttData.events.filter((e: any) => e.segs).forEach((e: any) => {
-          const text = e.segs.map((s: any) => s.utf8).join("").trim();
-          if (text) {
-            lines.push(text);
-            const secs = Math.floor((e.tStartMs || 0) / 1000);
-            const m = Math.floor(secs / 60), s = secs % 60;
-            timestamps.push({ time: `${m}:${s.toString().padStart(2, "0")}`, text });
-          }
-        });
-        if (lines.join(" ").length > 50) return { transcript: lines.join(" "), videoTitle, timestamps };
+// ─── OpenRouter AI (primary + fallback model) ────────────────────────────────
+const OPENROUTER_KEY = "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";
+const AI_MODELS = ["qwen/qwen3-next-80b-a3b-instruct:free", "nvidia/nemotron-3-nano-30b-a3b:free"];
+
+async function callOpenRouter(prompt: string, systemPrompt?: string): Promise<string> {
+  const messages: any[] = [];
+  if (systemPrompt) messages.push({ role: "system", content: systemPrompt });
+  messages.push({ role: "user", content: prompt });
+  for (const model of AI_MODELS) {
+    try {
+      const resp = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${OPENROUTER_KEY}`,
+          "Content-Type": "application/json",
+          "HTTP-Referer": "https://astragpt.ai",
+          "X-Title": "AstraGpt",
+        },
+        body: JSON.stringify({ model, messages, max_tokens: 3000 }),
+      });
+      if (!resp.ok) {
+        const errText = await resp.text();
+        console.error(`OpenRouter model ${model} error ${resp.status}: ${errText}`);
+        continue;
       }
+      const data = await resp.json() as any;
+      const content = data.choices?.[0]?.message?.content;
+      if (content) return content;
+    } catch (e: any) {
+      console.error(`OpenRouter model ${model} threw:`, e.message);
     }
-    return { transcript: `[Demo transcript for "${videoTitle}"]\n\nThis video is about ${videoTitle}. The transcript could not be automatically extracted. Please ensure the video has subtitles enabled in ${language.toUpperCase()} language.\n\nVideo ID: ${videoId}`, videoTitle, timestamps: [] };
-  } catch {
-    throw new Error("Failed to fetch transcript");
   }
+  throw new Error("All AI models failed. Please try again later.");
+}
+
+// ─── Extract YouTube video ID ─────────────────────────────────────────────────
+function extractVideoId(url: string): string | null {
+  const patterns = [
+    /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/v\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/,
+    /^([a-zA-Z0-9_-]{11})$/,
+  ];
+  for (const p of patterns) {
+    const m = url.match(p);
+    if (m) return m[1];
+  }
+  return null;
+}
+
+// ─── Decode HTML entities ─────────────────────────────────────────────────────
+function decodeHtml(html: string): string {
+  return html
+    .replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/&quot;/g, '"')
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#(\d+);/g, (_, code) => String.fromCharCode(parseInt(code)));
+}
+
+// ─── Method 1: yt-dlp based transcript fetch (most reliable) ─────────────────
+async function fetchTranscriptYtdlp(videoId: string, langCode = "hi"): Promise<{ text: string; timestamps: { time: string; text: string }[] }> {
+  const tmpDir = join(os.tmpdir(), `astragpt_${videoId}_${Date.now()}`);
+  const outputTemplate = join(tmpDir, videoId);
+
+  // Create temp directory
+  const { mkdir } = await import("fs/promises");
+  await mkdir(tmpDir, { recursive: true });
+
+  try {
+    // Try requested language first, then fall back to auto-generated English, then any language
+    const langAttempts = [langCode, `${langCode}.*`, "en", "en.*", ".*"];
+    let downloaded = false;
+    let downloadedFile = "";
+
+    for (const lang of langAttempts) {
+      try {
+        await execFileAsync("yt-dlp", [
+          "--write-auto-sub",
+          "--write-sub",
+          "--no-playlist",
+          "--skip-download",
+          "--sub-lang", lang,
+          "--sub-format", "json3",
+          "-o", outputTemplate,
+          "--quiet",
+          `https://www.youtube.com/watch?v=${videoId}`,
+        ], { timeout: 30000 });
+
+        // Check if a file was created
+        const { readdir } = await import("fs/promises");
+        const files = await readdir(tmpDir);
+        const jsonFile = files.find((f) => f.endsWith(".json3"));
+        if (jsonFile) {
+          downloadedFile = join(tmpDir, jsonFile);
+          downloaded = true;
+          break;
+        }
+      } catch { /* try next lang */ }
+    }
+
+    if (!downloaded || !downloadedFile) {
+      throw new Error("Transcript not available for this video.");
+    }
+
+    // Read and parse the json3 file
+    const content = await readFile(downloadedFile, "utf-8");
+    const data = JSON.parse(content);
+    return parseJson3Transcript(data);
+  } finally {
+    // Cleanup temp directory
+    try {
+      const { rm } = await import("fs/promises");
+      await rm(tmpDir, { recursive: true, force: true });
+    } catch { /* ignore cleanup errors */ }
+  }
+}
+
+// ─── Method 2: YouTube InnerTube get_transcript API (fallback) ────────────────
+async function fetchTranscriptInnerTube(videoId: string): Promise<{ text: string; timestamps: { time: string; text: string }[] }> {
+  const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+
+  // Step 1: Fetch page to get API key and context
+  const pageResp = await fetch(`https://www.youtube.com/watch?v=${videoId}`, {
+    headers: { "User-Agent": UA, "Accept-Language": "en-US,en;q=0.9" },
+  });
+  const html = await pageResp.text();
+
+  // Extract INNERTUBE_API_KEY
+  const apiKeyMatch = html.match(/["']INNERTUBE_API_KEY["']\s*:\s*["']([^"']+)["']/);
+  const apiKey = apiKeyMatch?.[1] || "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8";
+
+  // Extract context (clientName, clientVersion)
+  const clientNameMatch = html.match(/["']clientName["']\s*:\s*["']([^"']+)["']/);
+  const clientVersionMatch = html.match(/["']clientVersion["']\s*:\s*["']([^"']+)["']/);
+  const clientName = clientNameMatch?.[1] || "WEB";
+  const clientVersion = clientVersionMatch?.[1] || "2.20231219.04.00";
+
+  // Step 2: Find caption track URL from ytInitialPlayerResponse
+  const playerRespMatch = html.match(/ytInitialPlayerResponse\s*=\s*(\{.+?\});\s*(?:var |window\.|\n)/);
+  if (playerRespMatch) {
+    try {
+      const playerResp = JSON.parse(playerRespMatch[1]);
+      const captionTracks = playerResp?.captions?.playerCaptionsTracklistRenderer?.captionTracks;
+      if (captionTracks && captionTracks.length > 0) {
+        // Prefer English, fallback to first available
+        const track = captionTracks.find((t: any) => t.languageCode === "en") || captionTracks[0];
+        const baseUrl = track.baseUrl;
+        if (baseUrl) {
+          const xmlResp = await fetch(`${baseUrl}&fmt=json3`, { headers: { "User-Agent": UA } });
+          if (xmlResp.ok) {
+            const data = await xmlResp.json() as any;
+            return parseJson3Transcript(data);
+          }
+          // Try XML fallback
+          const xmlResp2 = await fetch(baseUrl, { headers: { "User-Agent": UA } });
+          if (xmlResp2.ok) {
+            const xml = await xmlResp2.text();
+            return parseXmlTranscript(xml);
+          }
+        }
+      }
+    } catch { /* fall through */ }
+  }
+
+  // Step 3: Try get_transcript InnerTube API
+  const transcriptResp = await fetch(`https://www.youtube.com/youtubei/v1/get_transcript?key=${apiKey}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "User-Agent": UA,
+      "X-YouTube-Client-Name": "1",
+      "X-YouTube-Client-Version": clientVersion,
+    },
+    body: JSON.stringify({
+      context: { client: { clientName, clientVersion, hl: "en", gl: "US" } },
+      params: btoa(String.fromCharCode(...new TextEncoder().encode(`\n\x0b${videoId}`))),
+    }),
+  });
+  if (transcriptResp.ok) {
+    const data = await transcriptResp.json() as any;
+    const runs = data?.actions?.[0]?.updateEngagementPanelAction?.content?.transcriptRenderer?.content?.transcriptSearchPanelRenderer?.body?.transcriptSegmentListRenderer?.initialSegments;
+    if (runs && runs.length > 0) {
+      const timestamps: { time: string; text: string }[] = [];
+      const parts: string[] = [];
+      for (const seg of runs) {
+        const s = seg?.transcriptSegmentRenderer;
+        if (!s) continue;
+        const txt = s.snippet?.runs?.map((r: any) => r.text).join("") || "";
+        const cleanTxt = decodeHtml(txt.trim());
+        if (!cleanTxt) continue;
+        parts.push(cleanTxt);
+        const startMs = parseInt(s.startMs || "0");
+        const secs = Math.floor(startMs / 1000);
+        const m = Math.floor(secs / 60);
+        const sec = secs % 60;
+        timestamps.push({ time: `${m}:${sec.toString().padStart(2, "0")}`, text: cleanTxt });
+      }
+      if (parts.length > 0) return { text: parts.join(" "), timestamps };
+    }
+  }
+
+  throw new Error("Transcript not available for this video.");
+}
+
+// ─── Parse json3 transcript format ───────────────────────────────────────────
+function parseJson3Transcript(data: any): { text: string; timestamps: { time: string; text: string }[] } {
+  const events: any[] = data?.events || [];
+  const timestamps: { time: string; text: string }[] = [];
+  const parts: string[] = [];
+  for (const event of events) {
+    if (!event.segs) continue;
+    const txt = event.segs.map((s: any) => s.utf8 || "").join("").trim();
+    if (!txt || txt === "\n") continue;
+    const cleanTxt = decodeHtml(txt);
+    parts.push(cleanTxt);
+    const secs = Math.floor((event.tStartMs || 0) / 1000);
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    timestamps.push({ time: `${m}:${s.toString().padStart(2, "0")}`, text: cleanTxt });
+  }
+  if (parts.length === 0) throw new Error("Transcript not available for this video.");
+  return { text: parts.join(" "), timestamps };
+}
+
+// ─── Parse XML transcript format ─────────────────────────────────────────────
+function parseXmlTranscript(xml: string): { text: string; timestamps: { time: string; text: string }[] } {
+  const re = /<text start="([^"]*)" dur="([^"]*)">([^<]*)<\/text>/g;
+  const timestamps: { time: string; text: string }[] = [];
+  const parts: string[] = [];
+  let match;
+  while ((match = re.exec(xml)) !== null) {
+    const start = parseFloat(match[1]);
+    const txt = decodeHtml(match[3].trim());
+    if (!txt) continue;
+    parts.push(txt);
+    const secs = Math.floor(start);
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    timestamps.push({ time: `${m}:${s.toString().padStart(2, "0")}`, text: txt });
+  }
+  if (parts.length === 0) throw new Error("Transcript not available for this video.");
+  return { text: parts.join(" "), timestamps };
+}
+
+// ─── Fetch transcript — primary: yt-dlp, fallback: InnerTube ─────────────────
+async function fetchYoutubeTranscript(videoId: string, langCode = "hi"): Promise<{ text: string; timestamps: { time: string; text: string }[] }> {
+  // Primary: yt-dlp (most reliable, supports all languages)
+  try {
+    return await fetchTranscriptYtdlp(videoId, langCode);
+  } catch (e: any) {
+    const msg: string = e?.message || "";
+    // Propagate "not available" errors directly
+    if (msg.includes("not available") || msg.includes("disabled") || msg.includes("unavailable")) {
+      throw e;
+    }
+    console.error(`yt-dlp transcript failed for ${videoId}:`, msg);
+    // Fall through to InnerTube fallback
+  }
+
+  // Fallback: InnerTube HTML scraping
+  try {
+    return await fetchTranscriptInnerTube(videoId);
+  } catch { /* fall through */ }
+
+  throw new Error("Transcript not available for this video. The video may not have subtitles or closed captions enabled.");
 }
 
 // ─── Register Routes ──────────────────────────────────────────────────────────
@@ -414,21 +658,78 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   });
 
   // ─── TOOLS ───────────────────────────────────────────────────────────
+  // Dedicated transcript fetch endpoint
+  app.get("/api/get-transcript", async (req, res) => {
+    try {
+      const { videoId } = req.query;
+      if (!videoId || typeof videoId !== "string") {
+        return res.status(400).json({ message: "videoId query param required" });
+      }
+      const result = await fetchYoutubeTranscript(videoId);
+      res.json(result);
+    } catch (e: any) {
+      res.status(500).json({ message: e.message || "Transcript not available for this video." });
+    }
+  });
+
   app.post("/api/tools/transcript", async (req, res) => {
     try {
       const { url, language } = req.body;
       if (!url) return res.status(400).json({ message: "URL required" });
-      if (language !== "hi" && !req.session.userId) {
+
+      // Require login for non-Hindi languages
+      if (language && language !== "hi" && !req.session.userId) {
         return res.status(401).json({ message: "Login required for non-Hindi transcripts" });
       }
-      const { transcript, videoTitle, timestamps } = await getYoutubeTranscript(url, language || "hi");
-      const settings = await storage.getSettings();
-      const summary = await callAI(`Summarize this YouTube video transcript in bullet points:\n\n${transcript.slice(0, 3000)}`, settings);
-      if (req.session.userId) {
-        await storage.updateUser(req.session.userId, { totalSummaries: undefined } as any);
-        await storage.logAction(req.session.userId, "transcript", `Generated transcript for: ${videoTitle}`, req.ip);
+
+      // Extract video ID
+      const videoId = extractVideoId(url);
+      if (!videoId) return res.status(400).json({ message: "Invalid YouTube URL. Please use a valid youtube.com or youtu.be link." });
+
+      // Fetch raw transcript — pass the requested language to prefer it
+      let transcriptText: string;
+      let timestamps: { time: string; text: string }[];
+      try {
+        const result = await fetchYoutubeTranscript(videoId, language || "hi");
+        transcriptText = result.text;
+        timestamps = result.timestamps;
+      } catch (e: any) {
+        return res.status(422).json({ message: e.message || "Transcript not available for this video. The video may not have subtitles or closed captions." });
       }
-      res.json({ transcript, videoTitle, summary, timestamps });
+
+      // AI summary via OpenRouter
+      let summary = "";
+      try {
+        const langLabel: Record<string, string> = { hi: "Hindi", en: "English", es: "Spanish", fr: "French", de: "German", pt: "Portuguese", ja: "Japanese", ko: "Korean", zh: "Chinese", ar: "Arabic", ru: "Russian", it: "Italian" };
+        const targetLang = langLabel[language] || language || "English";
+        const summaryPrompt = `Summarize the following YouTube video transcript concisely in bullet points. Write the summary in ${targetLang}.\n\nTranscript:\n${transcriptText.slice(0, 4000)}`;
+        summary = await callOpenRouter(summaryPrompt, "You are an expert at summarizing educational content clearly and concisely.");
+      } catch (e: any) {
+        console.error("Summary generation failed:", e.message);
+        summary = "(Summary generation failed — transcript is available above.)";
+      }
+
+      // Log usage
+      if (req.session.userId) {
+        await storage.logAction(req.session.userId, "transcript", `Transcript fetched for videoId: ${videoId}`, req.ip);
+      }
+
+      res.json({ transcript: transcriptText, videoId, summary, timestamps });
+    } catch (e: any) {
+      console.error("Transcript route error:", e);
+      res.status(500).json({ message: e.message || "Failed to process transcript." });
+    }
+  });
+
+  app.post("/api/tools/translate", requireAuth, async (req, res) => {
+    try {
+      const { text, targetLanguage } = req.body;
+      if (!text || !targetLanguage) return res.status(400).json({ message: "text and targetLanguage required" });
+      const translated = await callOpenRouter(
+        `Translate the following text to ${targetLanguage}. Only output the translated text, nothing else:\n\n${text.slice(0, 4000)}`,
+        "You are a professional translator. Translate accurately while preserving meaning and tone."
+      );
+      res.json({ translated });
     } catch (e: any) { res.status(500).json({ message: e.message }); }
   });
 
