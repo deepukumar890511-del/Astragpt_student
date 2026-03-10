@@ -25,7 +25,9 @@ export const users = pgTable("users", {
   isBanned: boolean("is_banned").notNull().default(false),
   theme: text("theme").notNull().default("light"),
   avatarEmoji: text("avatar_emoji").default(""),
+  avatarUrl: text("avatar_url").default(""),
   coins: integer("coins").notNull().default(100),
+  userApiKey: text("user_api_key").default(""),
   dailySummaryCount: integer("daily_summary_count").notNull().default(0),
   dailySummaryDate: timestamp("daily_summary_date"),
   totalSummaries: integer("total_summaries").notNull().default(0),
@@ -49,6 +51,32 @@ export const customAgents = pgTable("custom_agents", {
 export const insertCustomAgentSchema = createInsertSchema(customAgents).omit({ id: true, createdAt: true });
 export type CustomAgent = typeof customAgents.$inferSelect;
 export type InsertCustomAgent = z.infer<typeof insertCustomAgentSchema>;
+
+// Notifications
+export const notifications = pgTable("notifications", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  type: text("type").notNull(),
+  message: text("message").notNull(),
+  meta: jsonb("meta"),
+  isRead: boolean("is_read").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export type Notification = typeof notifications.$inferSelect;
+
+// Coin Transactions
+export const coinTransactions = pgTable("coin_transactions", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  amount: integer("amount").notNull(),
+  action: text("action").notNull(),
+  description: text("description"),
+  balanceAfter: integer("balance_after").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export type CoinTransaction = typeof coinTransactions.$inferSelect;
 
 // Workspaces
 export const workspaces = pgTable("workspaces", {
@@ -303,12 +331,16 @@ export const PLAN_PRICES: Record<string, number> = {
   free: 0, basic: 199, pro: 499, premium: 999, ultra: 1999,
 };
 
+export const PLAN_NAMES: Record<string, string> = {
+  free: "Free", basic: "Starter", pro: "Pro", premium: "Growth", ultra: "Ultra",
+};
+
 export const PLAN_FEATURES: Record<string, string[]> = {
-  free: ["100 free coins", "Hindi transcripts", "5 summaries/day", "AI chat (10 msgs/day)", "3 notes"],
-  basic: ["500 coins/month", "All languages", "50 summaries/day", "AI chat (100 msgs/day)", "Unlimited notes", "Document upload"],
-  pro: ["2000 coins/month", "Unlimited summaries", "AI chat (500 msgs/day)", "Script generator", "Flashcards & Quizzes", "Mind maps"],
-  premium: ["10000 coins/month", "Everything in Pro", "Image generator", "Workspace (5 members)", "Priority support"],
-  ultra: ["Unlimited coins", "Unlimited everything", "API access", "Unlimited workspaces", "Dedicated support"],
+  free: ["100 free coins", "Limited AI chat", "YouTube transcripts", "3 notes", "No custom agents"],
+  basic: ["500 coins/month", "Unlimited AI chat", "All languages", "50 summaries/day", "1 custom agent", "Unlimited notes"],
+  pro: ["2000 coins/month", "Everything in Starter", "5 custom agents", "Flashcards & Quizzes", "Mind maps", "AI Writer"],
+  premium: ["10000 coins/month", "Everything in Pro", "20 custom agents", "Image generator", "Workspace collaboration", "Priority support"],
+  ultra: ["Unlimited coins", "Unlimited everything", "Unlimited agents", "Own API key", "Dedicated support", "Admin API access"],
 };
 
 export const PLAN_LIMITS: Record<string, { dailySummaries: number; documents: number; chatMessages: number }> = {
@@ -325,6 +357,14 @@ export const PLAN_COINS: Record<string, number> = {
   pro: 2000,
   premium: 10000,
   ultra: 999999,
+};
+
+export const AGENT_LIMITS: Record<string, number> = {
+  free: 0,
+  basic: 1,
+  pro: 5,
+  premium: 20,
+  ultra: 999,
 };
 
 export const COIN_COSTS: Record<string, number> = {

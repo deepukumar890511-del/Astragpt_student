@@ -2,6 +2,7 @@ import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import session from "express-session";
 import { storage } from "./storage";
+import { AGENT_LIMITS } from "@shared/schema";
 import bcrypt from "bcryptjs";
 import { execFile } from "child_process";
 import { promisify } from "util";
@@ -13,7 +14,7 @@ import os from "os";
 const execFileAsync = promisify(execFile);
 
 declare module "express-session" {
-  interface SessionData { userId?: number; }
+  interface SessionData { userId?: number; originalAdminId?: number; }
 }
 
 // ─── Middleware ───────────────────────────────────────────────────────────────
@@ -410,7 +411,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     const user = await storage.getUser(req.session.userId);
     if (!user) return res.status(401).json({ message: "User not found" });
     const { password: _, ...safe } = user;
-    res.json(safe);
+    res.json({ ...safe, isImpersonating: !!req.session.originalAdminId });
   });
 
   // ─── USER ────────────────────────────────────────────────────────────
@@ -423,10 +424,11 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
 
   app.patch("/api/user/profile", requireAuth, async (req, res) => {
     try {
-      const { name, avatarEmoji } = req.body;
+      const { name, avatarUrl, userApiKey } = req.body;
       const updateData: any = {};
       if (name !== undefined) updateData.name = name;
-      if (avatarEmoji !== undefined) updateData.avatarEmoji = avatarEmoji;
+      if (avatarUrl !== undefined) updateData.avatarUrl = avatarUrl;
+      if (userApiKey !== undefined) updateData.userApiKey = userApiKey;
       const user = await storage.updateUser(req.session.userId!, updateData);
       if (!user) return res.status(404).json({ message: "User not found" });
       const { password: _, ...safe } = user;
@@ -483,7 +485,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       // Deduct coin for chat message (1 coin per message)
       const user = await storage.getUser(req.session.userId!);
       if (user && user.plan !== "ultra" && user.coins > 0) {
-        await storage.deductCoins(req.session.userId!, 1);
+        await storage.deductCoins(req.session.userId!, 1, "chat_message", "AI Chat message");
       }
 
       const response = await callOpenRouter(message, systemPrompt, model);
@@ -779,11 +781,11 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       if (!prompt) return res.status(400).json({ message: "Prompt required" });
 
       // Deduct coins for image generation
-      const canGenerate = await storage.deductCoins(req.session.userId!, 30);
-      if (!canGenerate) {
-        const user = await storage.getUser(req.session.userId!);
-        if (!user || user.plan !== "ultra") {
-          return res.status(402).json({ message: "Not enough coins. Please upgrade your plan." });
+      const currentUser = await storage.getUser(req.session.userId!);
+      if (currentUser?.plan !== "ultra") {
+        const canGenerate = await storage.deductCoins(req.session.userId!, 30, "image_generate", "AI Image Generation");
+        if (!canGenerate) {
+          return res.status(402).json({ message: "Not enough coins. You need 30 coins to generate an image." });
         }
       }
 
@@ -819,11 +821,11 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       const { youtubeUrl, customPrompt, style, videoId } = req.body;
 
       // Deduct coins for thumbnail generation
-      const canGenerate = await storage.deductCoins(req.session.userId!, 40);
-      if (!canGenerate) {
-        const user = await storage.getUser(req.session.userId!);
-        if (!user || user.plan !== "ultra") {
-          return res.status(402).json({ message: "Not enough coins. Please upgrade your plan." });
+      const thumbUser = await storage.getUser(req.session.userId!);
+      if (thumbUser?.plan !== "ultra") {
+        const canGenerate = await storage.deductCoins(req.session.userId!, 40, "thumbnail_generate", "YouTube Thumbnail Generation");
+        if (!canGenerate) {
+          return res.status(402).json({ message: "Not enough coins. You need 40 coins to generate a thumbnail." });
         }
       }
 
@@ -837,7 +839,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         imagePrompt = `${imagePrompt}, ${style || "YouTube thumbnail style"}, professional, high quality`;
       }
 
-      const url = buildPollinationsUrl(imagePrompt, 1280, 720);
+      const url = buildPollinationsUrl(imagePrompt, 960, 540);
       await storage.logAction(req.session.userId!, "thumbnail_gen", `Thumbnail generated`, req.ip);
       res.json({ url });
     } catch (e: any) { res.status(500).json({ message: e.message }); }
@@ -851,8 +853,19 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
 
   app.post("/api/agents", requireAuth, async (req, res) => {
     try {
-      const { name, description, systemPrompt, model, icon } = req.body;
+      const { name, description, systemPrompt, model, icon, userApiKey } = req.body;
       if (!name || !systemPrompt) return res.status(400).json({ message: "Name and system prompt required" });
+
+      // Enforce plan-based agent limits
+      const agentUser = await storage.getUser(req.session.userId!);
+      if (!agentUser) return res.status(401).json({ message: "Unauthorized" });
+      const limit = AGENT_LIMITS[agentUser.plan] ?? 0;
+      if (limit === 0) return res.status(403).json({ message: "Custom agents require a paid plan. Upgrade to Starter or higher." });
+      const existingAgents = await storage.getCustomAgents(req.session.userId!);
+      if (existingAgents.length >= limit) {
+        return res.status(403).json({ message: `Your ${agentUser.plan} plan allows max ${limit} agent${limit === 1 ? "" : "s"}. Upgrade to create more.` });
+      }
+
       const agent = await storage.createCustomAgent({ userId: req.session.userId!, name, description, systemPrompt, model: model || "qwen/qwen3-next-80b-a3b-instruct:free", icon: icon || "🤖" });
       res.json(agent);
     } catch (e: any) { res.status(500).json({ message: e.message }); }
@@ -1057,6 +1070,54 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       userId: (req as any).currentUser?.id || null,
     });
     res.json({ success: true });
+  });
+
+  // ─── NOTIFICATIONS ───────────────────────────────────────────────────
+  app.get("/api/notifications", requireAuth, async (req, res) => {
+    const notifs = await storage.getNotifications(req.session.userId!);
+    res.json(notifs);
+  });
+
+  app.patch("/api/notifications/:id/read", requireAuth, async (req, res) => {
+    await storage.markNotificationRead(parseInt(req.params.id), req.session.userId!);
+    res.json({ success: true });
+  });
+
+  app.patch("/api/notifications/read-all", requireAuth, async (req, res) => {
+    await storage.markAllNotificationsRead(req.session.userId!);
+    res.json({ success: true });
+  });
+
+  // ─── COIN TRANSACTIONS ───────────────────────────────────────────────
+  app.get("/api/coins/history", requireAuth, async (req, res) => {
+    const txs = await storage.getCoinTransactions(req.session.userId!);
+    res.json(txs);
+  });
+
+  // ─── ADMIN: LOGIN AS USER ────────────────────────────────────────────
+  app.post("/api/admin/login-as/:userId", requireSuperAdmin, async (req, res) => {
+    try {
+      const targetId = parseInt(req.params.userId);
+      const targetUser = await storage.getUser(targetId);
+      if (!targetUser) return res.status(404).json({ message: "User not found" });
+      const originalAdminId = req.session.userId;
+      req.session.userId = targetId;
+      req.session.originalAdminId = originalAdminId;
+      await storage.logAction(originalAdminId!, "admin_login_as", `Admin logged in as user: ${targetUser.email}`, req.ip);
+      const { password: _, ...safe } = targetUser;
+      res.json({ success: true, user: safe });
+    } catch (e: any) { res.status(500).json({ message: e.message }); }
+  });
+
+  app.post("/api/admin/restore-session", requireAuth, async (req, res) => {
+    const originalId = req.session.originalAdminId;
+    if (!originalId) return res.status(400).json({ message: "No original admin session" });
+    req.session.userId = originalId;
+    delete req.session.originalAdminId;
+    const admin = await storage.getUser(originalId);
+    if (!admin) return res.status(404).json({ message: "Admin not found" });
+    const { password: _, ...safe } = admin;
+    res.json({ success: true, user: safe });
   });
 
   return httpServer;

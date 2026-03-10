@@ -4,11 +4,11 @@ import pg from "pg";
 import {
   users, chats, chatMessages, payments, adminSettings, apiModules,
   notes, documents, flashcards, quizzes, mindMaps, workspaces, workspaceMembers,
-  featureToggles, usageLogs, feedback, errorReports, customAgents,
+  featureToggles, usageLogs, feedback, errorReports, customAgents, notifications, coinTransactions,
   type User, type InsertUser, type Chat, type ChatMessage,
   type Payment, type ApiModule, type Note, type Document,
   type Flashcard, type Quiz, type MindMap, type Workspace, type FeatureToggle,
-  type CustomAgent,
+  type CustomAgent, type Notification, type CoinTransaction,
 } from "@shared/schema";
 import bcrypt from "bcryptjs";
 
@@ -107,8 +107,16 @@ export interface IStorage {
   deleteCustomAgent(id: number, userId: number): Promise<void>;
 
   // Coins
-  deductCoins(userId: number, amount: number): Promise<boolean>;
-  addCoins(userId: number, amount: number): Promise<void>;
+  deductCoins(userId: number, amount: number, action?: string, description?: string): Promise<boolean>;
+  addCoins(userId: number, amount: number, action?: string, description?: string): Promise<void>;
+
+  // Notifications
+  getNotifications(userId: number): Promise<Notification[]>;
+  markNotificationRead(id: number, userId: number): Promise<void>;
+  markAllNotificationsRead(userId: number): Promise<void>;
+
+  // Coin Transactions
+  getCoinTransactions(userId: number, limit?: number): Promise<CoinTransaction[]>;
 }
 
 class DatabaseStorage implements IStorage {
@@ -419,17 +427,51 @@ class DatabaseStorage implements IStorage {
   }
 
   // ─── Coins ───────────────────────────────────────────────────────────
-  async deductCoins(userId: number, amount: number): Promise<boolean> {
+  async deductCoins(userId: number, amount: number, action = "usage", description?: string): Promise<boolean> {
     const user = await this.getUser(userId);
     if (!user || user.coins < amount) return false;
-    await db.update(users).set({ coins: user.coins - amount }).where(eq(users.id, userId));
+    const newBalance = user.coins - amount;
+    await db.update(users).set({ coins: newBalance }).where(eq(users.id, userId));
+    await db.insert(coinTransactions).values({ userId, amount: -amount, action, description, balanceAfter: newBalance });
+    await db.insert(notifications).values({
+      userId,
+      type: "coin_deducted",
+      message: `${amount} coins used for ${description || action}. Balance: ${newBalance} coins`,
+      meta: { amount, action, description, balanceAfter: newBalance },
+    });
     return true;
   }
 
-  async addCoins(userId: number, amount: number) {
+  async addCoins(userId: number, amount: number, action = "credit", description?: string) {
     const user = await this.getUser(userId);
     if (!user) return;
-    await db.update(users).set({ coins: user.coins + amount }).where(eq(users.id, userId));
+    const newBalance = user.coins + amount;
+    await db.update(users).set({ coins: newBalance }).where(eq(users.id, userId));
+    await db.insert(coinTransactions).values({ userId, amount, action, description, balanceAfter: newBalance });
+    await db.insert(notifications).values({
+      userId,
+      type: "coin_added",
+      message: `${amount} coins added${description ? ` — ${description}` : ""}. Balance: ${newBalance} coins`,
+      meta: { amount, action, description, balanceAfter: newBalance },
+    });
+  }
+
+  // ─── Notifications ───────────────────────────────────────────────────
+  async getNotifications(userId: number) {
+    return db.select().from(notifications).where(eq(notifications.userId, userId)).orderBy(desc(notifications.createdAt)).limit(50);
+  }
+
+  async markNotificationRead(id: number, userId: number) {
+    await db.update(notifications).set({ isRead: true }).where(and(eq(notifications.id, id), eq(notifications.userId, userId)));
+  }
+
+  async markAllNotificationsRead(userId: number) {
+    await db.update(notifications).set({ isRead: true }).where(eq(notifications.userId, userId));
+  }
+
+  // ─── Coin Transactions ────────────────────────────────────────────────
+  async getCoinTransactions(userId: number, limit = 50) {
+    return db.select().from(coinTransactions).where(eq(coinTransactions.userId, userId)).orderBy(desc(coinTransactions.createdAt)).limit(limit);
   }
 
   async getUsageLogs(limit = 100) {

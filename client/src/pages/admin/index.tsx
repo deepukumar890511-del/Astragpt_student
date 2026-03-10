@@ -17,7 +17,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import {
   Users, CreditCard, Settings, Cpu, BarChart, Shield, Activity,
   Trash2, CheckCircle, XCircle, Clock, Plus, Network, ToggleLeft,
-  Eye, Ban, UserCheck, Edit,
+  Eye, Ban, UserCheck, Edit, LogIn,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -81,6 +81,19 @@ export default function AdminPage() {
       return res.json();
     },
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] }); toast({ title: "User status updated!" }); },
+  });
+
+  const loginAsMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await apiRequest("POST", `/api/admin/login-as/${id}`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
+      toast({ title: "Now logged in as user. Refresh to see changes." });
+      window.location.href = "/dashboard";
+    },
+    onError: (e: any) => toast({ title: e.message || "Failed to login as user", variant: "destructive" }),
   });
 
   const reviewPaymentMutation = useMutation({
@@ -283,6 +296,19 @@ export default function AdminPage() {
                               <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => banUserMutation.mutate({ id: u.id, ban: !u.isBanned })} data-testid={`button-ban-user-${u.id}`}>
                                 {u.isBanned ? <UserCheck className="w-3.5 h-3.5 text-green-500" /> : <Ban className="w-3.5 h-3.5 text-red-500" />}
                               </Button>
+                              {u.id !== user?.id && (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-7 px-2 text-blue-500 hover:text-blue-600"
+                                  title="Login as this user"
+                                  onClick={() => loginAsMutation.mutate(u.id)}
+                                  disabled={loginAsMutation.isPending}
+                                  data-testid={`button-login-as-${u.id}`}
+                                >
+                                  <LogIn className="w-3.5 h-3.5" />
+                                </Button>
+                              )}
                             </div>
                           </td>
                         </tr>

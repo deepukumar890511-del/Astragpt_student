@@ -7,12 +7,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useUser } from "@/hooks/use-user";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Trash2, Bot, Edit2, MessageSquare, Sparkles, Users } from "lucide-react";
-import { AI_MODELS } from "@shared/schema";
+import { Plus, Trash2, Bot, Edit2, MessageSquare, Sparkles, Users, AlertTriangle, Crown } from "lucide-react";
+import { AI_MODELS, AGENT_LIMITS, PLAN_NAMES } from "@shared/schema";
 import type { CustomAgent } from "@shared/schema";
 import { cn } from "@/lib/utils";
 import { Link } from "wouter";
@@ -85,7 +86,7 @@ export default function AgentsPage() {
       setForm(defaultForm);
       toast({ title: "Agent created!" });
     },
-    onError: () => toast({ title: "Failed to create agent", variant: "destructive" }),
+    onError: (e: any) => toast({ title: e.message || "Failed to create agent", variant: "destructive" }),
   });
 
   const updateMutation = useMutation({
@@ -145,6 +146,9 @@ export default function AgentsPage() {
   }
 
   const modelName = (id: string) => AI_MODELS.find((m) => m.id === id)?.name || id;
+  const agentLimit = AGENT_LIMITS[user?.plan || "free"] ?? 0;
+  const atLimit = agents.length >= agentLimit && agentLimit !== 999;
+  const canCreate = agentLimit > 0 && !atLimit;
 
   return (
     <AppLayout>
@@ -158,10 +162,45 @@ export default function AgentsPage() {
               Create personalized AI assistants with custom instructions and personalities
             </p>
           </div>
-          <Button onClick={openCreate} data-testid="button-create-agent">
-            <Plus className="w-4 h-4 mr-2" />New Agent
-          </Button>
+          <div className="flex items-center gap-2">
+            {agentLimit > 0 && agentLimit < 999 && (
+              <span className="text-xs text-muted-foreground bg-muted px-2.5 py-1 rounded-full">
+                {agents.length}/{agentLimit} agents
+              </span>
+            )}
+            {agentLimit === 999 && (
+              <span className="text-xs text-emerald-600 bg-emerald-100 dark:bg-emerald-900/30 dark:text-emerald-400 px-2.5 py-1 rounded-full">
+                Unlimited
+              </span>
+            )}
+            <Button onClick={openCreate} disabled={!canCreate} data-testid="button-create-agent">
+              <Plus className="w-4 h-4 mr-2" />New Agent
+            </Button>
+          </div>
         </div>
+
+        {/* Plan limit warning */}
+        {agentLimit === 0 && (
+          <Alert className="border-amber-500/30 bg-amber-500/10">
+            <Crown className="w-4 h-4 text-amber-500" />
+            <AlertDescription>
+              Custom AI Agents are not available on the Free plan.{" "}
+              <Link href="/pricing"><a className="text-primary underline font-medium">Upgrade to Starter or higher</a></Link>
+              {" "}to unlock custom agents.
+            </AlertDescription>
+          </Alert>
+        )}
+        {atLimit && agentLimit > 0 && (
+          <Alert className="border-amber-500/30 bg-amber-500/10">
+            <AlertTriangle className="w-4 h-4 text-amber-500" />
+            <AlertDescription>
+              You've reached the maximum of {agentLimit} agent{agentLimit === 1 ? "" : "s"} for the{" "}
+              <span className="font-medium">{PLAN_NAMES[user?.plan || "free"]}</span> plan.{" "}
+              <Link href="/pricing"><a className="text-primary underline font-medium">Upgrade</a></Link>
+              {" "}to create more.
+            </AlertDescription>
+          </Alert>
+        )}
 
         {isLoading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

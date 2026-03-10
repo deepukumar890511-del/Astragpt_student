@@ -14,8 +14,13 @@ A full-featured AI productivity and learning platform built with React/TypeScrip
 - **Markdown Rendering**: `react-markdown` + `remark-gfm` via `MarkdownRenderer` component — used in Chat (AI responses), AI Writer output (Preview mode), Transcript summary
 - **Chat**: Optimistic UI (message shows instantly), animated typing indicator, mobile sidebar toggle, proper dark mode colors
 - **Public Pages**: /privacy, /terms, /contact, /feedback, /report-error — all with working backend routes
-- **Admin**: API module edit (pencil icon → modal with all fields including masked API key with reveal toggle)
-- **DB Tables**: `feedback` and `error_reports` for storing form submissions
+- **Admin**: API module edit (pencil icon → modal with all fields including masked API key with reveal toggle); Login As User button on each user row
+- **DB Tables**: `feedback`, `error_reports`, `notifications`, `coin_transactions` for storing form submissions and activity logs
+- **Notifications**: Bell icon in header with unread count badge, popover with message list, mark read/all read
+- **Coin Transactions**: Full history logged for every coin deduction/addition with description, balance tracking
+- **Settings Page**: Fully redesigned with photo upload (base64), 2 themes only (Night/Amber), coin history tab, API key section
+- **Agent Plan Limits**: AGENT_LIMITS per plan enforced on backend + frontend warning banners; usage counter shown
+- **Admin Impersonation**: "Login as user" button, amber banner shows current impersonation, "Restore Session" restores admin account
 
 ## Stack
 - `shared/schema.ts` — Drizzle schema + Zod insert schemas + TypeScript types
