@@ -2,7 +2,7 @@ import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import session from "express-session";
 import { storage } from "./storage";
-import { AGENT_LIMITS } from "@shared/schema";
+import { AGENT_LIMITS, COIN_COSTS } from "@shared/schema";
 import bcrypt from "bcryptjs";
 import { execFile } from "child_process";
 import { promisify } from "util";

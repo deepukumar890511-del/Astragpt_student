@@ -14,7 +14,7 @@ import type { Chat, ChatMessage } from "@shared/schema";
 import { AI_MODELS } from "@shared/schema";
 import {
   Send, Plus, Trash2, MessageSquare, Sparkles,
-  ChevronLeft, ChevronDown, Bot,
+  ChevronLeft, ChevronDown, Bot, Zap,
 } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
@@ -35,12 +35,6 @@ interface StreamState {
   full: string;
   done: boolean;
 }
-
-const ASTRAGPT_ICON = (
-  <div className="w-7 h-7 rounded-full bg-gradient-to-br from-violet-600 via-primary to-indigo-500 flex items-center justify-center flex-shrink-0 shadow-sm">
-    <span className="text-white font-bold text-xs">A</span>
-  </div>
-);
 
 export default function ChatPage() {
   const { user } = useUser();
@@ -65,7 +59,6 @@ export default function ChatPage() {
     enabled: !!activeChatId,
   });
 
-  // Streaming animation — word by word
   useEffect(() => {
     if (!streaming || streaming.done) return;
     if (streaming.displayed === streaming.full) {
@@ -125,9 +118,9 @@ export default function ChatPage() {
         setStreaming({ chatMsgId: data.id, displayed: "", full: data.response, done: false });
       }
     },
-    onError: () => {
+    onError: (e: any) => {
       setOptimisticMsg(null);
-      toast({ title: "Failed to send message. Please try again.", variant: "destructive" });
+      toast({ title: e?.message || "Failed to send message. Please try again.", variant: "destructive" });
     },
   });
 
@@ -152,7 +145,7 @@ export default function ChatPage() {
       }
     }
 
-    sendMutation.mutate({ msg, chatId });
+    sendMutation.mutate({ msg, chatId: chatId! });
   }
 
   function handleKeyDown(e: React.KeyboardEvent) {
@@ -167,10 +160,12 @@ export default function ChatPage() {
   }, [messages, optimisticMsg]);
 
   const SUGGESTIONS = [
-    "Explain quantum computing simply",
-    "Summarize machine learning concepts",
-    "Generate study notes on photosynthesis",
-    "Create a quiz about world history",
+    { text: "Explain quantum computing simply", icon: "🔬" },
+    { text: "Summarize machine learning concepts", icon: "🤖" },
+    { text: "Generate study notes on photosynthesis", icon: "🌿" },
+    { text: "Create a quiz about world history", icon: "📚" },
+    { text: "Write a short essay on climate change", icon: "🌍" },
+    { text: "Explain Newton's laws of motion", icon: "🍎" },
   ];
 
   if (!user) {
@@ -178,10 +173,12 @@ export default function ChatPage() {
       <AppLayout>
         <div className="flex items-center justify-center h-full">
           <div className="text-center p-8">
-            <MessageSquare className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+            <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4 border border-primary/20">
+              <MessageSquare className="w-8 h-8 text-primary" />
+            </div>
             <h2 className="text-lg font-semibold text-foreground mb-2">Login to use AI Chat</h2>
-            <p className="text-sm text-muted-foreground mb-4">Your chat history is saved and synced.</p>
-            <Button asChild><Link href="/login"><a>Login</a></Link></Button>
+            <p className="text-sm text-muted-foreground mb-4">Your chat history is saved and synced across devices.</p>
+            <Button asChild><Link href="/login">Login</Link></Button>
           </div>
         </div>
       </AppLayout>
@@ -191,16 +188,15 @@ export default function ChatPage() {
   return (
     <AppLayout>
       <div className="flex h-full overflow-hidden">
-        {/* Desktop chat sidebar */}
         <aside className="flex-col w-60 border-r border-border bg-card/80 flex-shrink-0 hidden md:flex">
           <div className="p-3 border-b border-border">
             <Button
               onClick={() => { setActiveChatId(null); createChatMutation.mutate(); }}
               size="sm"
-              className="w-full"
+              className="w-full gap-1.5"
               data-testid="button-new-chat"
             >
-              <Plus className="w-4 h-4 mr-1" />New Chat
+              <Plus className="w-4 h-4" />New Chat
             </Button>
           </div>
           <ScrollArea className="flex-1">
@@ -235,7 +231,6 @@ export default function ChatPage() {
           </ScrollArea>
         </aside>
 
-        {/* Mobile sidebar overlay */}
         {showSidebar && (
           <div className="fixed inset-0 z-50 md:hidden flex">
             <div className="flex flex-col w-72 max-w-[85vw] bg-card border-r border-border shadow-2xl">
@@ -243,9 +238,9 @@ export default function ChatPage() {
                 <Button
                   onClick={() => { setActiveChatId(null); createChatMutation.mutate(); setShowSidebar(false); }}
                   size="sm"
-                  className="flex-1"
+                  className="flex-1 gap-1.5"
                 >
-                  <Plus className="w-4 h-4 mr-1" />New Chat
+                  <Plus className="w-4 h-4" />New Chat
                 </Button>
                 <Button variant="ghost" size="icon" onClick={() => setShowSidebar(false)}>
                   <ChevronLeft className="w-4 h-4" />
@@ -273,9 +268,7 @@ export default function ChatPage() {
           </div>
         )}
 
-        {/* Main chat area */}
         <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-          {/* Chat header */}
           <div className="flex items-center gap-2 px-3 py-2.5 border-b border-border bg-card/50 flex-shrink-0">
             <button
               className="md:hidden p-1.5 rounded-lg hover:bg-accent transition-colors"
@@ -284,18 +277,24 @@ export default function ChatPage() {
             >
               <MessageSquare className="w-4 h-4 text-muted-foreground" />
             </button>
-            {ASTRAGPT_ICON}
+            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-primary via-emerald-500 to-teal-500 flex items-center justify-center flex-shrink-0 shadow-sm shadow-primary/20">
+              <Bot className="w-4 h-4 text-white" />
+            </div>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold text-foreground truncate">
                 {activeChatId ? (chats.find((c) => c.id === activeChatId)?.title || "AstraGpt AI") : "AstraGpt AI"}
               </p>
-              <p className="text-xs text-muted-foreground">AstraGpt AI Assistant</p>
+              <p className="text-xs text-muted-foreground flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />Online
+              </p>
             </div>
 
-            {/* Model selector */}
+            <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-5 bg-primary/10 text-primary border-primary/20">FREE</Badge>
+
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="sm" className="h-7 text-xs gap-1 px-2" data-testid="button-model-selector">
+                  <Zap className="w-3 h-3 text-primary" />
                   <span className="truncate max-w-[80px]">{selectedModel.name}</span>
                   <ChevronDown className="w-3 h-3 flex-shrink-0" />
                 </Button>
@@ -313,28 +312,27 @@ export default function ChatPage() {
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
-
           </div>
 
-          {/* Messages */}
           <div ref={messagesContainerRef} className="flex-1 overflow-y-auto p-4 scroll-smooth">
             {!activeChatId && !optimisticMsg ? (
               <div className="h-full flex items-center justify-center">
-                <div className="text-center max-w-sm w-full">
-                  <div className="w-16 h-16 rounded-full bg-gradient-to-br from-violet-500/20 via-primary/20 to-indigo-500/20 flex items-center justify-center mx-auto mb-4 border border-primary/20">
-                    <Sparkles className="w-8 h-8 text-primary" />
+                <div className="text-center max-w-md w-full">
+                  <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-primary/20 via-emerald-500/10 to-teal-500/20 flex items-center justify-center mx-auto mb-5 border border-primary/20 shadow-lg shadow-primary/5">
+                    <Sparkles className="w-10 h-10 text-primary" />
                   </div>
-                  <h3 className="text-lg font-semibold text-foreground mb-1">How can I help you?</h3>
-                  <p className="text-sm text-muted-foreground mb-5">Ask me anything — concepts, summaries, ideas, quizzes, and more.</p>
-                  <div className="grid grid-cols-1 gap-2">
+                  <h3 className="text-xl font-bold text-foreground mb-2">How can I help you?</h3>
+                  <p className="text-sm text-muted-foreground mb-6">Ask me anything — concepts, summaries, ideas, quizzes, and more.</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {SUGGESTIONS.map((s) => (
                       <button
-                        key={s}
-                        onClick={() => { setMessage(s); textareaRef.current?.focus(); }}
-                        className="p-3 text-sm text-left rounded-xl border border-border hover:border-primary/50 hover:bg-primary/5 transition-colors text-muted-foreground hover:text-foreground"
-                        data-testid={`suggestion-${s.slice(0, 20).replace(/\s+/g, "-").toLowerCase()}`}
+                        key={s.text}
+                        onClick={() => { setMessage(s.text); textareaRef.current?.focus(); }}
+                        className="flex items-center gap-2.5 p-3 text-sm text-left rounded-xl border border-border hover:border-primary/50 hover:bg-primary/5 transition-all text-muted-foreground hover:text-foreground group"
+                        data-testid={`suggestion-${s.text.slice(0, 20).replace(/\s+/g, "-").toLowerCase()}`}
                       >
-                        {s}
+                        <span className="text-lg flex-shrink-0">{s.icon}</span>
+                        <span className="text-xs leading-snug">{s.text}</span>
                       </button>
                     ))}
                   </div>
@@ -348,24 +346,24 @@ export default function ChatPage() {
               <div className="space-y-5 max-w-3xl mx-auto pb-2">
                 {messages.map((msg) => (
                   <div key={msg.id} className="space-y-4">
-                    {/* User message */}
                     <div className="flex items-end gap-2.5 justify-end">
                       <div className="max-w-[78%] bg-primary text-primary-foreground rounded-2xl rounded-br-sm px-4 py-2.5 text-sm shadow-sm" data-testid={`msg-user-${msg.id}`}>
                         {msg.message}
                       </div>
                       <Avatar className="w-7 h-7 flex-shrink-0">
-                        <AvatarFallback className="bg-primary text-primary-foreground text-xs font-semibold">
-                          {user.avatarEmoji ? user.avatarEmoji : user.name.slice(0, 2).toUpperCase()}
+                        <AvatarFallback className="bg-primary/80 text-primary-foreground text-xs font-semibold">
+                          {user.name.slice(0, 2).toUpperCase()}
                         </AvatarFallback>
                       </Avatar>
                     </div>
-                    {/* AI response */}
                     {msg.response && (
-                      <div className="flex items-end gap-2.5">
-                        {ASTRAGPT_ICON}
-                        <div className="max-w-[78%] bg-card border border-border rounded-2xl rounded-bl-sm px-4 py-3 shadow-sm" data-testid={`msg-ai-${msg.id}`}>
+                      <div className="flex items-start gap-2.5">
+                        <div className="w-7 h-7 rounded-full bg-gradient-to-br from-primary via-emerald-500 to-teal-500 flex items-center justify-center flex-shrink-0 mt-1 shadow-sm">
+                          <Bot className="w-3.5 h-3.5 text-white" />
+                        </div>
+                        <div className="max-w-[78%] bg-card border border-border rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm" data-testid={`msg-ai-${msg.id}`}>
                           {streaming && streaming.chatMsgId === msg.id && !streaming.done
-                            ? <MarkdownRenderer content={streaming.displayed || "▊"} />
+                            ? <MarkdownRenderer content={streaming.displayed || "..."} />
                             : <MarkdownRenderer content={msg.response} />
                           }
                         </div>
@@ -374,7 +372,6 @@ export default function ChatPage() {
                   </div>
                 ))}
 
-                {/* Optimistic user message + typing indicator */}
                 {optimisticMsg && (
                   <div className="space-y-4">
                     <div className="flex items-end gap-2.5 justify-end">
@@ -382,18 +379,21 @@ export default function ChatPage() {
                         {optimisticMsg.message}
                       </div>
                       <Avatar className="w-7 h-7 flex-shrink-0">
-                        <AvatarFallback className="bg-primary text-primary-foreground text-xs font-semibold">
-                          {user.avatarEmoji ? user.avatarEmoji : user.name.slice(0, 2).toUpperCase()}
+                        <AvatarFallback className="bg-primary/80 text-primary-foreground text-xs font-semibold">
+                          {user.name.slice(0, 2).toUpperCase()}
                         </AvatarFallback>
                       </Avatar>
                     </div>
-                    <div className="flex items-end gap-2.5">
-                      {ASTRAGPT_ICON}
-                      <div className="bg-card border border-border rounded-2xl rounded-bl-sm px-4 py-3 shadow-sm" data-testid="typing-indicator">
+                    <div className="flex items-start gap-2.5">
+                      <div className="w-7 h-7 rounded-full bg-gradient-to-br from-primary via-emerald-500 to-teal-500 flex items-center justify-center flex-shrink-0 mt-1 shadow-sm">
+                        <Bot className="w-3.5 h-3.5 text-white" />
+                      </div>
+                      <div className="bg-card border border-border rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm" data-testid="typing-indicator">
                         <div className="flex gap-1.5 items-center h-5">
-                          <span className="w-2 h-2 bg-primary/50 rounded-full animate-bounce" style={{ animationDelay: "0ms", animationDuration: "1s" }} />
-                          <span className="w-2 h-2 bg-primary/50 rounded-full animate-bounce" style={{ animationDelay: "200ms", animationDuration: "1s" }} />
-                          <span className="w-2 h-2 bg-primary/50 rounded-full animate-bounce" style={{ animationDelay: "400ms", animationDuration: "1s" }} />
+                          <span className="text-xs text-muted-foreground mr-1">Thinking</span>
+                          <span className="w-1.5 h-1.5 bg-primary/60 rounded-full animate-bounce" style={{ animationDelay: "0ms", animationDuration: "1s" }} />
+                          <span className="w-1.5 h-1.5 bg-primary/60 rounded-full animate-bounce" style={{ animationDelay: "200ms", animationDuration: "1s" }} />
+                          <span className="w-1.5 h-1.5 bg-primary/60 rounded-full animate-bounce" style={{ animationDelay: "400ms", animationDuration: "1s" }} />
                         </div>
                       </div>
                     </div>
@@ -404,10 +404,9 @@ export default function ChatPage() {
             )}
           </div>
 
-          {/* Input */}
-          <div className="p-3 sm:p-4 border-t border-border bg-background flex-shrink-0">
+          <div className="p-3 sm:p-4 border-t border-border bg-background/80 backdrop-blur-sm flex-shrink-0">
             <div className="max-w-3xl mx-auto">
-              <div className="flex gap-2 items-end">
+              <div className="flex gap-2 items-end bg-card/50 rounded-xl border border-border p-1.5">
                 <Textarea
                   ref={textareaRef}
                   placeholder="Message AstraGpt AI... (Enter to send, Shift+Enter for newline)"
@@ -415,7 +414,7 @@ export default function ChatPage() {
                   onChange={(e) => setMessage(e.target.value)}
                   onKeyDown={handleKeyDown}
                   rows={1}
-                  className="resize-none flex-1 min-h-[44px] max-h-32 text-sm"
+                  className="resize-none flex-1 min-h-[40px] max-h-32 text-sm border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0"
                   data-testid="input-chat-message"
                   disabled={sendMutation.isPending}
                 />
@@ -423,12 +422,13 @@ export default function ChatPage() {
                   onClick={handleSend}
                   disabled={!message.trim() || sendMutation.isPending}
                   size="icon"
-                  className="h-11 w-11 flex-shrink-0 bg-primary hover:bg-primary/90"
+                  className="h-9 w-9 flex-shrink-0 rounded-lg bg-primary hover:bg-primary/90"
                   data-testid="button-send-message"
                 >
                   <Send className="w-4 h-4" />
                 </Button>
               </div>
+              <p className="text-[10px] text-muted-foreground text-center mt-1.5">AI responses may not always be accurate. Verify important information.</p>
             </div>
           </div>
         </div>

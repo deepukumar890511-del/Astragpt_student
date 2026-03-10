@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -15,7 +15,7 @@ import { AppLayout } from "@/components/AppLayout";
 import { COIN_COSTS } from "@shared/schema";
 import {
   Youtube, Copy, Languages, Clock, Lock, AlertCircle,
-  CheckCircle, Loader2, FileText, Globe,
+  CheckCircle, FileText, Globe, Download, Zap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MarkdownRenderer } from "@/components/MarkdownRenderer";
@@ -48,7 +48,6 @@ export default function TranscriptPage() {
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [activeTab, setActiveTab] = useState("transcript");
 
-  // Results
   const [transcript, setTranscript] = useState("");
   const [summary, setSummary] = useState("");
   const [timestamps, setTimestamps] = useState<{ time: string; text: string }[]>([]);
@@ -56,9 +55,49 @@ export default function TranscriptPage() {
   const [translated, setTranslated] = useState("");
   const [translateLang, setTranslateLang] = useState("hi");
 
-  // Main transcript + summary generation
+  const [progress, setProgress] = useState(0);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const progressRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  function startProgress() {
+    setProgress(0);
+    setIsProcessing(true);
+    let current = 0;
+    progressRef.current = setInterval(() => {
+      current += 1;
+      if (current <= 30) {
+        setProgress(current);
+      } else if (current <= 70) {
+        if (Math.random() > 0.3) setProgress(current);
+      } else if (current <= 90) {
+        if (Math.random() > 0.5) setProgress(current);
+      } else if (current < 95) {
+        if (Math.random() > 0.7) setProgress(current);
+      }
+      if (current >= 95) {
+        setProgress(95);
+      }
+    }, 300);
+  }
+
+  function finishProgress() {
+    if (progressRef.current) clearInterval(progressRef.current);
+    setProgress(100);
+    setTimeout(() => {
+      setIsProcessing(false);
+      setProgress(0);
+    }, 600);
+  }
+
+  function stopProgress() {
+    if (progressRef.current) clearInterval(progressRef.current);
+    setIsProcessing(false);
+    setProgress(0);
+  }
+
   const transcriptMutation = useMutation({
     mutationFn: async () => {
+      startProgress();
       const res = await apiRequest("POST", "/api/tools/transcript", {
         url: videoUrl,
         language: summaryLang,
@@ -68,15 +107,17 @@ export default function TranscriptPage() {
       return data;
     },
     onSuccess: (data) => {
+      finishProgress();
       setTranscript(data.transcript || "");
       setSummary(data.summary || "");
       setTimestamps(data.timestamps || []);
       setVideoId(data.videoId || "");
       setTranslated("");
       setActiveTab("transcript");
-      toast({ title: "Transcript generated!" });
+      toast({ title: "Transcript generated successfully!" });
     },
     onError: (e: any) => {
+      stopProgress();
       toast({
         title: e.message || "Failed to fetch transcript",
         variant: "destructive",
@@ -84,7 +125,6 @@ export default function TranscriptPage() {
     },
   });
 
-  // Translation mutation
   const translateMutation = useMutation({
     mutationFn: async () => {
       const res = await apiRequest("POST", "/api/tools/translate", {
@@ -104,6 +144,12 @@ export default function TranscriptPage() {
       toast({ title: e.message || "Translation failed", variant: "destructive" });
     },
   });
+
+  useEffect(() => {
+    return () => {
+      if (progressRef.current) clearInterval(progressRef.current);
+    };
+  }, []);
 
   function handleLangClick(code: string) {
     if (code !== "hi" && !user) {
@@ -141,9 +187,8 @@ export default function TranscriptPage() {
   return (
     <AppLayout>
       <div className="p-4 sm:p-6 max-w-5xl mx-auto space-y-6">
-        {/* Header */}
         <div>
-          <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
+          <h1 className="text-2xl font-bold text-foreground flex items-center gap-2" data-testid="text-page-title">
             <Youtube className="w-6 h-6 text-red-500" />YouTube Transcript Generator
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">
@@ -151,10 +196,8 @@ export default function TranscriptPage() {
           </p>
         </div>
 
-        {/* Input Card */}
         <Card className="border-card-border">
           <CardContent className="p-5 space-y-4">
-            {/* URL Input */}
             <div>
               <label className="text-sm font-medium text-foreground mb-1.5 block">YouTube URL</label>
               <Input
@@ -164,16 +207,16 @@ export default function TranscriptPage() {
                 onKeyDown={(e) => e.key === "Enter" && handleGenerate()}
                 data-testid="input-video-url"
                 className="text-sm"
+                disabled={isProcessing}
               />
             </div>
 
-            {/* Language for Summary */}
             <div>
               <label className="text-sm font-medium text-foreground mb-1.5 flex items-center gap-2">
                 <Languages className="w-4 h-4" />Summary Language
                 {!user && (
                   <Badge variant="secondary" className="text-xs ml-auto flex items-center gap-1">
-                    <Lock className="w-2.5 h-2.5" />Hindi free · Login for all languages
+                    <Lock className="w-2.5 h-2.5" />Hindi free · Login for all
                   </Badge>
                 )}
               </label>
@@ -183,6 +226,7 @@ export default function TranscriptPage() {
                     key={lang.code}
                     onClick={() => handleLangClick(lang.code)}
                     data-testid={`option-lang-${lang.code}`}
+                    disabled={isProcessing}
                     className={cn(
                       "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium border transition-all",
                       summaryLang === lang.code
@@ -198,34 +242,59 @@ export default function TranscriptPage() {
               </div>
             </div>
 
-            {/* Generate Button */}
-            <div className="space-y-2">
-              <div className="flex items-center gap-3">
-                <Button
-                  onClick={handleGenerate}
-                  disabled={!videoUrl.trim() || transcriptMutation.isPending || (user?.plan !== "ultra" && (user?.coins ?? 0) < COIN_COSTS.youtubeTranscript)}
-                  className="sm:w-auto w-full"
-                  data-testid="button-generate"
-                >
-                  {transcriptMutation.isPending ? (
-                    <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Generating...</>
-                  ) : (
-                    <><Youtube className="w-4 h-4 mr-2" />Generate Transcript<Badge variant="secondary" className="ml-2 text-xs">{COIN_COSTS.youtubeTranscript} coins</Badge></>
-                  )}
-                </Button>
-                {transcriptMutation.isPending && (
-                  <p className="text-xs text-muted-foreground">Fetching transcript and generating AI summary...</p>
+            {isProcessing ? (
+              <div className="space-y-3" data-testid="progress-container">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className="w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                    <span className="text-sm font-medium text-foreground">
+                      {progress < 30
+                        ? "Fetching video data..."
+                        : progress < 60
+                        ? "Extracting transcript..."
+                        : progress < 85
+                        ? "Generating AI summary..."
+                        : progress < 100
+                        ? "Finalizing..."
+                        : "Complete!"}
+                    </span>
+                  </div>
+                  <span className="text-2xl font-bold text-primary tabular-nums" data-testid="progress-counter">
+                    {progress}%
+                  </span>
+                </div>
+                <div className="w-full h-3 bg-muted rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-primary to-emerald-400 rounded-full transition-all duration-300 ease-out"
+                    style={{ width: `${progress}%` }}
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground text-center">
+                  Please wait while we process your video...
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <div className="flex items-center gap-3">
+                  <Button
+                    onClick={handleGenerate}
+                    disabled={!videoUrl.trim() || transcriptMutation.isPending || (user?.plan !== "ultra" && (user?.coins ?? 0) < COIN_COSTS.youtubeTranscript)}
+                    className="sm:w-auto w-full"
+                    data-testid="button-generate"
+                  >
+                    <Youtube className="w-4 h-4 mr-2" />Generate Transcript
+                    <Badge variant="secondary" className="ml-2 text-xs">{COIN_COSTS.youtubeTranscript} coins</Badge>
+                  </Button>
+                </div>
+                {user && user.plan !== "ultra" && (user.coins ?? 0) < COIN_COSTS.youtubeTranscript && (
+                  <p className="text-xs text-destructive">Not enough coins. You have {user.coins ?? 0} coins.</p>
                 )}
               </div>
-              {user && user.plan !== "ultra" && (user.coins ?? 0) < COIN_COSTS.youtubeTranscript && (
-                <p className="text-xs text-destructive">Not enough coins. You have {user.coins ?? 0} coins.</p>
-              )}
-            </div>
+            )}
           </CardContent>
         </Card>
 
-        {/* Error display */}
-        {transcriptMutation.isError && (
+        {transcriptMutation.isError && !isProcessing && (
           <div className="flex items-start gap-3 p-4 rounded-xl bg-destructive/10 border border-destructive/30">
             <AlertCircle className="w-5 h-5 text-destructive flex-shrink-0 mt-0.5" />
             <div>
@@ -237,7 +306,6 @@ export default function TranscriptPage() {
           </div>
         )}
 
-        {/* Results */}
         {hasResults && (
           <Card className="border-card-border">
             <CardContent className="p-5">
@@ -268,18 +336,17 @@ export default function TranscriptPage() {
                   )}
                 </div>
 
-                {/* Transcript Tab */}
                 <TabsContent value="transcript">
                   <div className="flex items-center justify-between mb-3">
                     <p className="text-sm text-muted-foreground">
                       {transcript.split(" ").length.toLocaleString()} words
                     </p>
                     <div className="flex gap-2">
-                      <Button variant="outline" size="sm" onClick={() => copyText(transcript)}>
+                      <Button variant="outline" size="sm" onClick={() => copyText(transcript)} data-testid="button-copy-transcript">
                         <Copy className="w-3.5 h-3.5 mr-1" />Copy
                       </Button>
-                      <Button variant="outline" size="sm" onClick={() => downloadText(transcript, `transcript-${videoId}.txt`)}>
-                        Download
+                      <Button variant="outline" size="sm" onClick={() => downloadText(transcript, `transcript-${videoId}.txt`)} data-testid="button-download-transcript">
+                        <Download className="w-3.5 h-3.5 mr-1" />Download
                       </Button>
                     </div>
                   </div>
@@ -291,14 +358,13 @@ export default function TranscriptPage() {
                   />
                 </TabsContent>
 
-                {/* Summary Tab */}
                 <TabsContent value="summary">
                   <div className="flex items-center justify-between mb-3">
                     <p className="text-sm font-medium text-foreground flex items-center gap-2">
-                      AI Summary
+                      <Zap className="w-4 h-4 text-primary" />AI Summary
                       <Badge variant="secondary" className="text-xs capitalize">{LANG_NAMES[summaryLang] || summaryLang}</Badge>
                     </p>
-                    <Button variant="outline" size="sm" onClick={() => copyText(summary)}>
+                    <Button variant="outline" size="sm" onClick={() => copyText(summary)} data-testid="button-copy-summary">
                       <Copy className="w-3.5 h-3.5 mr-1" />Copy
                     </Button>
                   </div>
@@ -311,7 +377,6 @@ export default function TranscriptPage() {
                   </div>
                 </TabsContent>
 
-                {/* Timestamps Tab */}
                 {timestamps.length > 0 && (
                   <TabsContent value="timestamps">
                     <div className="space-y-1.5 max-h-96 overflow-y-auto scrollbar-thin pr-1">
@@ -334,7 +399,6 @@ export default function TranscriptPage() {
                   </TabsContent>
                 )}
 
-                {/* Translation Tab */}
                 {user && (
                   <TabsContent value="translation">
                     <div className="space-y-4">
@@ -365,7 +429,7 @@ export default function TranscriptPage() {
                           data-testid="button-translate"
                         >
                           {translateMutation.isPending ? (
-                            <><Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />Translating...</>
+                            <><div className="w-3.5 h-3.5 mr-1.5 border-2 border-white border-t-transparent rounded-full animate-spin" />Translating...</>
                           ) : (
                             <><Globe className="w-3.5 h-3.5 mr-1.5" />Translate</>
                           )}
@@ -376,7 +440,7 @@ export default function TranscriptPage() {
                         <>
                           <div className="flex items-center justify-between">
                             <p className="text-sm text-muted-foreground">Translated to {LANG_NAMES[translateLang]}</p>
-                            <Button variant="outline" size="sm" onClick={() => copyText(translated)}>
+                            <Button variant="outline" size="sm" onClick={() => copyText(translated)} data-testid="button-copy-translation">
                               <Copy className="w-3.5 h-3.5 mr-1" />Copy
                             </Button>
                           </div>
@@ -402,7 +466,6 @@ export default function TranscriptPage() {
         )}
       </div>
 
-      {/* Login Required Modal */}
       <Dialog open={showLoginModal} onOpenChange={setShowLoginModal}>
         <DialogContent data-testid="modal-login-required">
           <DialogHeader>

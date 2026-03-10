@@ -1,7 +1,7 @@
 # AstraGpt — AI Productivity & Learning Platform
 
 ## Overview
-A full-featured AI productivity and learning platform built with React/TypeScript/Express/PostgreSQL. Features YouTube transcript, document summarizer, AI chat, notes, flashcards, quizzes, mind maps, AI writer, image generator, YouTube thumbnail generator, custom AI agent builder, workspace collaboration, coin/credit system, 4 color themes (light/dark/midnight/amber), 6 user roles, and admin panel.
+A full-featured AI productivity and learning platform built with React/TypeScript/Express/PostgreSQL. Features YouTube transcript (with 1-100 progress counter), document summarizer, AI chat (streaming word-by-word), notes, flashcards, quizzes, mind maps, AI writer, image generator, YouTube thumbnail generator, custom AI agent builder, workspace collaboration, coin/credit system, GlassDash dark green design (only theme), 6 user roles, and admin panel.
 
 ## Architecture
 - **Frontend**: React + TypeScript + Vite, TanStack Query, Wouter routing, Shadcn UI, Tailwind CSS
@@ -131,8 +131,8 @@ A full-featured AI productivity and learning platform built with React/TypeScrip
 - `youtube_tools`, `pdf_tools`, `web_summarizer`, `audio_transcription`
 - `flashcards`, `mind_maps`, `ai_detector`, `ai_image_gen`
 
-## Themes
-ThemeProvider wraps the entire app supporting 4 themes: `light`, `dark`, `midnight`, `amber`. Theme stored in localStorage as `astragpt-theme`. Toggle available via AppLayout user dropdown, home page navbar, and the Settings page theme picker.
+## Theme
+GlassDash Forest Green — single dark theme. Background `hsl(145,28%,6%)`, primary `hsl(142,65%,50%)`, card `hsl(145,26%,9%)`. No theme toggle; always dark mode.
 
 ## Coin System
 - Users start with 100 coins on registration
