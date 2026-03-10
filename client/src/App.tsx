@@ -12,6 +12,8 @@ import RegisterPage from "@/pages/register";
 import PricingPage from "@/pages/pricing";
 import PrivacyPage from "@/pages/privacy";
 import TermsPage from "@/pages/terms";
+import FaqPage from "@/pages/faq";
+import RefundPage from "@/pages/refund";
 import ContactPage from "@/pages/contact";
 import FeedbackPage from "@/pages/feedback";
 import ReportErrorPage from "@/pages/report-error";
@@ -55,6 +57,8 @@ function Router() {
       <Route path="/payment" component={PaymentPage} />
       <Route path="/privacy" component={PrivacyPage} />
       <Route path="/terms" component={TermsPage} />
+      <Route path="/faq" component={FaqPage} />
+      <Route path="/refund" component={RefundPage} />
       <Route path="/contact" component={ContactPage} />
       <Route path="/feedback" component={FeedbackPage} />
       <Route path="/report-error" component={ReportErrorPage} />

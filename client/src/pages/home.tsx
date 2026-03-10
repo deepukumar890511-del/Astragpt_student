@@ -333,10 +333,15 @@ export default function HomePage() {
               <Badge variant="secondary" className="text-[10px]">AI Platform</Badge>
             </div>
             <p className="text-xs text-muted-foreground">© 2025 AstraGpt. All rights reserved. AI tools for everyone.</p>
-            <div className="flex items-center gap-5 text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center justify-center gap-4 text-xs text-muted-foreground">
               <Link href="/pricing" className="hover:text-foreground transition-colors">Pricing</Link>
+              <span className="text-border">|</span>
+              <p className="text-muted-foreground/60 text-[10px] uppercase tracking-wider font-semibold">Legal</p>
               <Link href="/privacy" className="hover:text-foreground transition-colors">Privacy</Link>
-              <Link href="/terms" className="hover:text-foreground transition-colors">Terms</Link>
+              <Link href="/terms" className="hover:text-foreground transition-colors">Terms of Service</Link>
+              <Link href="/faq" className="hover:text-foreground transition-colors">FAQ</Link>
+              <Link href="/refund" className="hover:text-foreground transition-colors">Refund Policy</Link>
+              <span className="text-border">|</span>
               <Link href="/login" className="hover:text-foreground transition-colors">Login</Link>
               <Link href="/register" className="hover:text-foreground transition-colors font-medium text-primary">Register</Link>
             </div>

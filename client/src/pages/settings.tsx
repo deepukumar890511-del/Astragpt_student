@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import {
-  User, Lock, CreditCard, Palette, Camera, CheckCircle2, Coins, ChevronRight, Key,
+  User, Lock, CreditCard, Camera, CheckCircle2, Coins, ChevronRight, Key,
   Clock, TrendingDown, TrendingUp,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -114,15 +114,12 @@ export default function SettingsPage() {
         </div>
 
         <Tabs defaultValue="profile">
-          <TabsList className="w-full grid grid-cols-4">
+          <TabsList className="w-full grid grid-cols-3">
             <TabsTrigger value="profile" className="text-xs sm:text-sm">
               <User className="w-3.5 h-3.5 mr-1 hidden sm:block" />Profile
             </TabsTrigger>
             <TabsTrigger value="security" className="text-xs sm:text-sm">
               <Lock className="w-3.5 h-3.5 mr-1 hidden sm:block" />Security
-            </TabsTrigger>
-            <TabsTrigger value="appearance" className="text-xs sm:text-sm">
-              <Palette className="w-3.5 h-3.5 mr-1 hidden sm:block" />Appearance
             </TabsTrigger>
             <TabsTrigger value="plan" className="text-xs sm:text-sm">
               <CreditCard className="w-3.5 h-3.5 mr-1 hidden sm:block" />Plan
@@ -274,30 +271,6 @@ export default function SettingsPage() {
                 >
                   {changePasswordMutation.isPending ? "Updating..." : "Update Password"}
                 </Button>
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          {/* ─── Appearance Tab ─── */}
-          <TabsContent value="appearance">
-            <Card className="border-card-border">
-              <CardHeader>
-                <CardTitle>Appearance</CardTitle>
-                <CardDescription>AstraGpt uses the GlassDash dark green design</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex items-center gap-4 p-5 rounded-2xl border-2 border-primary bg-primary/5">
-                  <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-emerald-800 to-green-900 border-2 border-emerald-500/40 flex items-center justify-center flex-shrink-0">
-                    <span className="text-2xl">🌿</span>
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="text-sm font-semibold text-foreground">GlassDash Forest Green</span>
-                      <CheckCircle2 className="w-4 h-4 text-primary" />
-                    </div>
-                    <p className="text-xs text-muted-foreground">Deep forest green glass design — the only theme for AstraGpt.</p>
-                  </div>
-                </div>
               </CardContent>
             </Card>
           </TabsContent>

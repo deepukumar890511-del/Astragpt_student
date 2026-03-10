@@ -840,9 +840,23 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         imagePrompt = `${imagePrompt}, ${style || "YouTube thumbnail style"}, professional, high quality`;
       }
 
-      const url = buildPollinationsUrl(imagePrompt, 960, 540);
+      const pollinationsUrl = buildPollinationsUrl(imagePrompt, 960, 540);
+      // Proxy the image to avoid CORS issues in the browser
+      try {
+        const imgRes = await fetch(pollinationsUrl, {
+          signal: AbortSignal.timeout(45000),
+          headers: { "User-Agent": "AstraGpt/1.0" },
+        });
+        if (imgRes.ok) {
+          const buf = Buffer.from(await imgRes.arrayBuffer());
+          const mime = imgRes.headers.get("content-type") || "image/jpeg";
+          const dataUrl = `data:${mime};base64,${buf.toString("base64")}`;
+          await storage.logAction(req.session.userId!, "thumbnail_gen", `Thumbnail generated`, req.ip);
+          return res.json({ url: dataUrl });
+        }
+      } catch (_) { /* fallback to direct URL */ }
       await storage.logAction(req.session.userId!, "thumbnail_gen", `Thumbnail generated`, req.ip);
-      res.json({ url });
+      res.json({ url: pollinationsUrl });
     } catch (e: any) { res.status(500).json({ message: e.message }); }
   });
 
@@ -914,7 +928,11 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   // ─── SETTINGS ────────────────────────────────────────────────────────
   app.get("/api/settings/public", async (req, res) => {
     const settings = await storage.getSettings();
-    res.json({ google_login_enabled: settings.google_login_enabled || "false", upi_id: settings.upi_id || "astragpt@upi" });
+    res.json({
+      google_login_enabled: settings.google_login_enabled || "false",
+      google_client_id: settings.google_client_id || "",
+      upi_id: settings.upi_id || "astragpt@upi",
+    });
   });
 
   // ─── ADMIN ───────────────────────────────────────────────────────────
