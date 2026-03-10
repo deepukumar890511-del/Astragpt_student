@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useUser } from "@/hooks/use-user";
+import astragptLogo from "@assets/astragpt-logo.png";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -27,7 +28,7 @@ import {
   LogOut,
   Menu,
   X,
-  BrainCircuit,
+
   Sparkles,
   FlipHorizontal,
   HelpCircle,
@@ -257,8 +258,8 @@ export function AppLayout({ children }: Props) {
   const SidebarContent = () => (
     <div className="flex flex-col h-full">
       <div className="flex items-center gap-2 px-4 py-5 border-b border-sidebar-border">
-        <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center flex-shrink-0">
-          <BrainCircuit className="w-5 h-5 text-primary-foreground" />
+        <div className="w-8 h-8 rounded-lg overflow-hidden flex-shrink-0 ring-1 ring-primary/20">
+          <img src={astragptLogo} alt="AstraGpt" className="w-full h-full object-cover" />
         </div>
         <span className="text-lg font-bold text-sidebar-foreground">AstraGpt</span>
       </div>
@@ -389,8 +390,8 @@ export function AppLayout({ children }: Props) {
             <Menu className="w-5 h-5" />
           </button>
           <div className="flex items-center gap-2 flex-1">
-            <div className="w-6 h-6 rounded-md bg-primary flex items-center justify-center">
-              <BrainCircuit className="w-4 h-4 text-primary-foreground" />
+            <div className="w-6 h-6 rounded-md overflow-hidden ring-1 ring-primary/20">
+              <img src={astragptLogo} alt="AstraGpt" className="w-full h-full object-cover" />
             </div>
             <span className="font-bold text-sm">AstraGpt</span>
           </div>

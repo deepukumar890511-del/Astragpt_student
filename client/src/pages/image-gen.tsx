@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { AppLayout } from "@/components/AppLayout";
 import { Button } from "@/components/ui/button";
@@ -44,6 +44,23 @@ const SIZE_PRESETS = [
   { label: "Custom", width: 0, height: 0, tag: "custom" },
 ];
 
+const STAGE_MESSAGES = [
+  { max: 15, text: "Analyzing your prompt..." },
+  { max: 30, text: "Preparing AI model..." },
+  { max: 50, text: "Generating image pixels..." },
+  { max: 70, text: "Rendering details..." },
+  { max: 85, text: "Enhancing quality..." },
+  { max: 95, text: "Almost ready..." },
+  { max: 100, text: "Finalizing..." },
+];
+
+function getStageMessage(p: number) {
+  for (const s of STAGE_MESSAGES) {
+    if (p <= s.max) return s.text;
+  }
+  return "Finalizing...";
+}
+
 export default function ImageGenPage() {
   const { user } = useUser();
   const { toast } = useToast();
@@ -57,7 +74,10 @@ export default function ImageGenPage() {
   const [activeTab, setActiveTab] = useState("generate");
   const [progress, setProgress] = useState(0);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [imageRevealed, setImageRevealed] = useState(false);
   const progressRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const pendingResultRef = useRef<{ url: string; id?: number } | null>(null);
+  const apiDoneRef = useRef(false);
 
   const preset = SIZE_PRESETS.find((p) => p.label === selectedPreset) || SIZE_PRESETS[6];
   const isCustom = preset.tag === "custom";
@@ -74,29 +94,64 @@ export default function ImageGenPage() {
     enabled: activeTab === "my" && !!user,
   });
 
+  const revealImage = useCallback((result: { url: string; id?: number }) => {
+    setImageRevealed(false);
+    setImages((prev) => [result, ...prev].slice(0, 8));
+    queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
+    queryClient.invalidateQueries({ queryKey: ["/api/tools/image/explore"] });
+    queryClient.invalidateQueries({ queryKey: ["/api/tools/image/my"] });
+    setTimeout(() => {
+      setIsGenerating(false);
+      setProgress(0);
+      setImageRevealed(true);
+      toast({ title: "Image generated successfully!" });
+    }, 400);
+  }, [toast]);
+
   function startProgress() {
     setProgress(0);
     setIsGenerating(true);
+    setImageRevealed(false);
+    apiDoneRef.current = false;
+    pendingResultRef.current = null;
     let current = 0;
     progressRef.current = setInterval(() => {
       current += 1;
-      if (current <= 40) setProgress(current);
-      else if (current <= 70 && Math.random() > 0.3) setProgress(current);
-      else if (current <= 90 && Math.random() > 0.5) setProgress(current);
-      if (current >= 92) setProgress(92);
-    }, 350);
+      const apiDone = apiDoneRef.current;
+      if (apiDone && current >= 95) {
+        if (progressRef.current) clearInterval(progressRef.current);
+        setProgress(100);
+        if (pendingResultRef.current) {
+          revealImage(pendingResultRef.current);
+          pendingResultRef.current = null;
+        }
+        return;
+      }
+      if (!apiDone) {
+        if (current <= 50) setProgress(current);
+        else if (current <= 80 && current % 2 === 0) setProgress(current);
+        else if (current <= 90 && current % 3 === 0) setProgress(current);
+        if (current > 90) current = 90;
+      } else {
+        if (current < 95) {
+          current = Math.min(current + 2, 95);
+          setProgress(current);
+        }
+      }
+    }, 200);
   }
 
-  function finishProgress() {
-    if (progressRef.current) clearInterval(progressRef.current);
-    setProgress(100);
-    setTimeout(() => { setIsGenerating(false); setProgress(0); }, 500);
+  function onApiSuccess(data: { url: string; id?: number }) {
+    apiDoneRef.current = true;
+    pendingResultRef.current = data;
   }
 
   function stopProgress() {
     if (progressRef.current) clearInterval(progressRef.current);
     setIsGenerating(false);
     setProgress(0);
+    pendingResultRef.current = null;
+    apiDoneRef.current = false;
   }
 
   useEffect(() => {
@@ -120,13 +175,11 @@ export default function ImageGenPage() {
       return data;
     },
     onSuccess: (data) => {
-      finishProgress();
       if (data.url) {
-        setImages((prev) => [{ url: data.url, id: data.id }, ...prev].slice(0, 8));
-        queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
-        queryClient.invalidateQueries({ queryKey: ["/api/tools/image/explore"] });
-        queryClient.invalidateQueries({ queryKey: ["/api/tools/image/my"] });
-        toast({ title: "Image generated successfully!" });
+        onApiSuccess({ url: data.url, id: data.id });
+      } else {
+        stopProgress();
+        toast({ title: "Image generation failed — no image returned", variant: "destructive" });
       }
     },
     onError: (e: any) => {
@@ -270,7 +323,7 @@ export default function ImageGenPage() {
                       <div className="flex items-center gap-2">
                         <div className="w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
                         <span className="text-sm font-medium text-foreground">
-                          {progress < 30 ? "Preparing..." : progress < 60 ? "Generating image..." : progress < 90 ? "Rendering..." : "Finalizing..."}
+                          {getStageMessage(progress)}
                         </span>
                       </div>
                       <span className="text-2xl font-bold text-primary tabular-nums" data-testid="progress-counter">{progress}%</span>
@@ -298,20 +351,49 @@ export default function ImageGenPage() {
 
               <div>
                 {isGenerating ? (
-                  <div className="aspect-square rounded-xl bg-muted animate-pulse flex items-center justify-center max-h-[500px]">
-                    <div className="text-center">
-                      <Sparkles className="w-8 h-8 text-muted-foreground mx-auto mb-2 animate-pulse" />
-                      <p className="text-sm text-muted-foreground">Generating your image...</p>
+                  <div
+                    className="relative rounded-xl overflow-hidden bg-muted max-h-[500px]"
+                    style={{ aspectRatio: `${finalW}/${finalH}` }}
+                  >
+                    <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent animate-shimmer" />
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-4">
+                      <div className="relative">
+                        <div className="w-16 h-16 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center">
+                          <Sparkles className="w-8 h-8 text-primary animate-pulse" />
+                        </div>
+                        <div className="absolute -inset-2 rounded-2xl border border-primary/30 animate-ping opacity-20" />
+                      </div>
+                      <div className="text-center">
+                        <p className="text-sm font-medium text-foreground mb-1">{getStageMessage(progress)}</p>
+                        <p className="text-3xl font-bold text-primary tabular-nums">{progress}%</p>
+                      </div>
+                      <div className="w-48 h-1.5 bg-muted-foreground/10 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-gradient-to-r from-primary via-emerald-400 to-primary rounded-full transition-all duration-300"
+                          style={{ width: `${progress}%` }}
+                        />
+                      </div>
                     </div>
+                    <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-muted to-transparent" />
                   </div>
                 ) : images.length > 0 ? (
                   <div className="space-y-3">
-                    <div className="relative rounded-xl overflow-hidden bg-muted" style={{ aspectRatio: `${finalW}/${finalH}`, maxHeight: "500px" }}>
+                    <div
+                      className={cn(
+                        "relative rounded-xl overflow-hidden bg-muted transition-all duration-700",
+                        imageRevealed ? "opacity-100 scale-100" : "opacity-0 scale-95"
+                      )}
+                      style={{ aspectRatio: `${finalW}/${finalH}`, maxHeight: "500px" }}
+                    >
                       <img
                         src={images[0].url}
                         alt="Generated"
-                        className="w-full h-full object-cover"
+                        className={cn(
+                          "w-full h-full object-cover transition-all duration-1000",
+                          imageRevealed ? "blur-0 scale-100" : "blur-xl scale-110"
+                        )}
                         data-testid="img-generated"
+                        onLoad={() => setImageRevealed(true)}
                         onError={(e) => {
                           const t = e.currentTarget;
                           if (!t.dataset.retried) {
@@ -320,17 +402,27 @@ export default function ImageGenPage() {
                           }
                         }}
                       />
+                      <div className={cn(
+                        "absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent transition-opacity duration-500",
+                        imageRevealed ? "opacity-100" : "opacity-0"
+                      )} />
                       <a
                         href={images[0].url}
                         download="astragpt-image.png"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="absolute bottom-3 right-3 p-2 rounded-lg bg-black/60 hover:bg-black/80 transition-colors"
+                        className={cn(
+                          "absolute bottom-3 right-3 p-2 rounded-lg bg-black/60 hover:bg-black/80 transition-all",
+                          imageRevealed ? "opacity-100 translate-y-0" : "opacity-0 translate-y-2"
+                        )}
                         data-testid="button-download-image"
                       >
                         <Download className="w-4 h-4 text-white" />
                       </a>
-                      <div className="absolute top-3 left-3 flex items-center gap-1.5 px-2 py-1 rounded-lg bg-black/50 text-white text-xs">
+                      <div className={cn(
+                        "absolute top-3 left-3 flex items-center gap-1.5 px-2 py-1 rounded-lg bg-black/50 text-white text-xs transition-all",
+                        imageRevealed ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-2"
+                      )}>
                         {visibility === "public" ? <Globe className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
                         {visibility === "public" ? "Public" : "Private"}
                       </div>
@@ -343,7 +435,11 @@ export default function ImageGenPage() {
                             src={img.url}
                             alt=""
                             className="rounded-lg aspect-square object-cover cursor-pointer hover:opacity-80 transition-opacity border border-border"
-                            onClick={() => setImages([img, ...images.filter((u) => u !== img)])}
+                            onClick={() => {
+                              setImageRevealed(false);
+                              setImages([img, ...images.filter((u) => u !== img)]);
+                              setTimeout(() => setImageRevealed(true), 100);
+                            }}
                           />
                         ))}
                       </div>

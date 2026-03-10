@@ -16,6 +16,7 @@ import {
   Send, Plus, Trash2, MessageSquare, Sparkles,
   ChevronLeft, ChevronDown, Bot, Zap,
 } from "lucide-react";
+import chatBotIcon from "@assets/chat-bot-icon.png";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -277,8 +278,8 @@ export default function ChatPage() {
             >
               <MessageSquare className="w-4 h-4 text-muted-foreground" />
             </button>
-            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-primary via-emerald-500 to-teal-500 flex items-center justify-center flex-shrink-0 shadow-sm shadow-primary/20">
-              <Bot className="w-4 h-4 text-white" />
+            <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 shadow-sm shadow-primary/20 ring-2 ring-primary/20">
+              <img src={chatBotIcon} alt="AstraGpt" className="w-full h-full object-cover" />
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold text-foreground truncate">
@@ -318,8 +319,8 @@ export default function ChatPage() {
             {!activeChatId && !optimisticMsg ? (
               <div className="h-full flex items-center justify-center">
                 <div className="text-center max-w-md w-full">
-                  <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-primary/20 via-emerald-500/10 to-teal-500/20 flex items-center justify-center mx-auto mb-5 border border-primary/20 shadow-lg shadow-primary/5">
-                    <Sparkles className="w-10 h-10 text-primary" />
+                  <div className="w-20 h-20 rounded-2xl overflow-hidden mx-auto mb-5 border border-primary/20 shadow-lg shadow-primary/5 ring-2 ring-primary/10">
+                    <img src={chatBotIcon} alt="AstraGpt AI" className="w-full h-full object-cover" />
                   </div>
                   <h3 className="text-xl font-bold text-foreground mb-2">How can I help you?</h3>
                   <p className="text-sm text-muted-foreground mb-6">Ask me anything — concepts, summaries, ideas, quizzes, and more.</p>
@@ -358,8 +359,8 @@ export default function ChatPage() {
                     </div>
                     {msg.response && (
                       <div className="flex items-start gap-2.5">
-                        <div className="w-7 h-7 rounded-full bg-gradient-to-br from-primary via-emerald-500 to-teal-500 flex items-center justify-center flex-shrink-0 mt-1 shadow-sm">
-                          <Bot className="w-3.5 h-3.5 text-white" />
+                        <div className="w-7 h-7 rounded-full overflow-hidden flex-shrink-0 mt-1 shadow-sm ring-1 ring-primary/20">
+                          <img src={chatBotIcon} alt="AI" className="w-full h-full object-cover" />
                         </div>
                         <div className="max-w-[78%] bg-card border border-border rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm" data-testid={`msg-ai-${msg.id}`}>
                           {streaming && streaming.chatMsgId === msg.id && !streaming.done
@@ -385,8 +386,8 @@ export default function ChatPage() {
                       </Avatar>
                     </div>
                     <div className="flex items-start gap-2.5">
-                      <div className="w-7 h-7 rounded-full bg-gradient-to-br from-primary via-emerald-500 to-teal-500 flex items-center justify-center flex-shrink-0 mt-1 shadow-sm">
-                        <Bot className="w-3.5 h-3.5 text-white" />
+                      <div className="w-7 h-7 rounded-full overflow-hidden flex-shrink-0 mt-1 shadow-sm ring-1 ring-primary/20">
+                        <img src={chatBotIcon} alt="AI" className="w-full h-full object-cover" />
                       </div>
                       <div className="bg-card border border-border rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm" data-testid="typing-indicator">
                         <div className="flex gap-1.5 items-center h-5">

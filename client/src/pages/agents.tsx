@@ -13,6 +13,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useUser } from "@/hooks/use-user";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Plus, Trash2, Bot, Edit2, MessageSquare, Sparkles, Users, AlertTriangle, Crown } from "lucide-react";
+import agentIcon from "@assets/agent-icon.png";
 import { AI_MODELS, AGENT_LIMITS, PLAN_NAMES } from "@shared/schema";
 import type { CustomAgent } from "@shared/schema";
 import { cn } from "@/lib/utils";
@@ -209,8 +210,8 @@ export default function AgentsPage() {
         ) : agents.length === 0 ? (
           <Card className="border-card-border">
             <CardContent className="p-12 text-center">
-              <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4">
-                <Bot className="w-8 h-8 text-primary" />
+              <div className="w-16 h-16 rounded-full overflow-hidden mx-auto mb-4 ring-2 ring-primary/20">
+                <img src={agentIcon} alt="Agent" className="w-full h-full object-cover" />
               </div>
               <h3 className="text-lg font-semibold text-foreground mb-2">No custom agents yet</h3>
               <p className="text-sm text-muted-foreground mb-4">

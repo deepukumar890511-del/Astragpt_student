@@ -809,7 +809,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           const resp = await fetch("https://api.openai.com/v1/images/generations", {
             method: "POST",
             headers: { Authorization: `Bearer ${imgApiKey}`, "Content-Type": "application/json" },
-            body: JSON.stringify({ prompt, n: 1, size: size || "512x512" }),
+            body: JSON.stringify({ prompt, n: 1, size: `${width}x${height}` }),
           });
           const data = await resp.json() as any;
           if (data.data?.[0]?.url) imageUrl = data.data[0].url;
@@ -840,19 +840,24 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         return res.status(500).json({ message: "Image generation failed. Please try again." });
       }
 
-      const saved = await storage.createGeneratedImage({
-        userId: req.session.userId!,
-        prompt: prompt.slice(0, 1000),
-        style: safeStyle,
-        width,
-        height,
-        sizeLabel: safeSizeLabel,
-        imageUrl,
-        visibility: safeVisibility,
-      });
+      try {
+        const saved = await storage.createGeneratedImage({
+          userId: req.session.userId!,
+          prompt: prompt.slice(0, 1000),
+          style: safeStyle,
+          width,
+          height,
+          sizeLabel: safeSizeLabel,
+          imageUrl,
+          visibility: safeVisibility,
+        });
 
-      await storage.logAction(req.session.userId!, "image_gen", `Image generated: ${prompt.slice(0, 50)}`, req.ip);
-      res.json({ url: imageUrl, id: saved.id });
+        await storage.logAction(req.session.userId!, "image_gen", `Image generated: ${prompt.slice(0, 50)}`, req.ip);
+        res.json({ url: imageUrl, id: saved.id });
+      } catch (saveErr: any) {
+        if (coinsDeducted) await storage.addCoins(req.session.userId!, COIN_COSTS.imageGenerate, "refund", "Image save failed — refund");
+        throw saveErr;
+      }
     } catch (e: any) { res.status(500).json({ message: e.message }); }
   });
 
