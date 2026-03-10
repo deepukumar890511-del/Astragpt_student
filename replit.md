@@ -94,6 +94,7 @@ A full-featured AI productivity and learning platform built with React/TypeScrip
 - `workspace_members` — Workspace membership
 - `sessions` — Express session store
 - `custom_agents` — User-defined AI agents with custom system prompts
+- `generated_images` — AI-generated images with visibility (public/private), prompt, size, style
 
 ## API Endpoints
 - `POST /api/auth/register|login|logout` — Authentication
@@ -111,7 +112,9 @@ A full-featured AI productivity and learning platform built with React/TypeScrip
 - `POST /api/mindmaps/generate` — AI mind map generation
 - `POST /api/tools/transcript` — YouTube transcript
 - `POST /api/tools/write` — AI writer
-- `POST /api/tools/image` — Image generation (Pollinations.ai fallback, coins deducted)
+- `POST /api/tools/image` — Image generation with visibility, preset sizes (fetches Pollinations server-side, saves to DB)
+- `GET /api/tools/image/explore` — Public images gallery
+- `GET /api/tools/image/my` — User's generated images
 - `POST /api/tools/thumbnail` — YouTube thumbnail generation (Pollinations.ai, 40 coins)
 - `POST /api/tools/detect` — AI content detector
 - `GET/POST/PATCH/DELETE /api/agents` — Custom AI agent CRUD

@@ -359,6 +359,24 @@ export const PLAN_COINS: Record<string, number> = {
   ultra: 999999,
 };
 
+// Generated Images
+export const generatedImages = pgTable("generated_images", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  prompt: text("prompt").notNull(),
+  style: varchar("style", { length: 50 }).default("Realistic"),
+  width: integer("width").default(512),
+  height: integer("height").default(512),
+  sizeLabel: varchar("size_label", { length: 50 }).default("Custom"),
+  imageUrl: text("image_url").notNull(),
+  visibility: varchar("visibility", { length: 10 }).default("private"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertGeneratedImageSchema = createInsertSchema(generatedImages).omit({ id: true, createdAt: true });
+export type InsertGeneratedImage = z.infer<typeof insertGeneratedImageSchema>;
+export type GeneratedImage = typeof generatedImages.$inferSelect;
+
 export const AGENT_LIMITS: Record<string, number> = {
   free: 0,
   basic: 1,

@@ -9,6 +9,7 @@ import {
   type Payment, type ApiModule, type Note, type Document,
   type Flashcard, type Quiz, type MindMap, type Workspace, type FeatureToggle,
   type CustomAgent, type Notification, type CoinTransaction,
+  generatedImages, type GeneratedImage,
 } from "@shared/schema";
 import bcrypt from "bcryptjs";
 
@@ -114,6 +115,11 @@ export interface IStorage {
   getNotifications(userId: number): Promise<Notification[]>;
   markNotificationRead(id: number, userId: number): Promise<void>;
   markAllNotificationsRead(userId: number): Promise<void>;
+
+  // Generated Images
+  createGeneratedImage(data: any): Promise<GeneratedImage>;
+  getPublicImages(limit?: number): Promise<any[]>;
+  getUserImages(userId: number): Promise<GeneratedImage[]>;
 
   // Coin Transactions
   getCoinTransactions(userId: number, limit?: number): Promise<CoinTransaction[]>;
@@ -484,6 +490,34 @@ class DatabaseStorage implements IStorage {
   // ─── Coin Transactions ────────────────────────────────────────────────
   async getCoinTransactions(userId: number, limit = 50) {
     return db.select().from(coinTransactions).where(eq(coinTransactions.userId, userId)).orderBy(desc(coinTransactions.createdAt)).limit(limit);
+  }
+
+  // ─── Generated Images ────────────────────────────────────────────────
+  async createGeneratedImage(data: any) {
+    const [img] = await db.insert(generatedImages).values(data).returning();
+    return img;
+  }
+
+  async getPublicImages(limit = 50) {
+    return db.select({
+      id: generatedImages.id,
+      prompt: generatedImages.prompt,
+      style: generatedImages.style,
+      width: generatedImages.width,
+      height: generatedImages.height,
+      sizeLabel: generatedImages.sizeLabel,
+      imageUrl: generatedImages.imageUrl,
+      createdAt: generatedImages.createdAt,
+      userName: users.name,
+    }).from(generatedImages)
+      .leftJoin(users, eq(generatedImages.userId, users.id))
+      .where(eq(generatedImages.visibility, "public"))
+      .orderBy(desc(generatedImages.createdAt))
+      .limit(limit);
+  }
+
+  async getUserImages(userId: number) {
+    return db.select().from(generatedImages).where(eq(generatedImages.userId, userId)).orderBy(desc(generatedImages.createdAt)).limit(50);
   }
 
   async getUsageLogs(limit = 100) {

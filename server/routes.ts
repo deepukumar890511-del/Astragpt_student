@@ -778,22 +778,32 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
 
   app.post("/api/tools/image", requireAuth, async (req, res) => {
     try {
-      const { prompt, size } = req.body;
-      if (!prompt) return res.status(400).json({ message: "Prompt required" });
+      const { prompt, size, visibility, style, sizeLabel } = req.body;
+      if (!prompt || typeof prompt !== "string" || prompt.length < 3) return res.status(400).json({ message: "Prompt required (min 3 chars)" });
+      if (prompt.length > 1000) return res.status(400).json({ message: "Prompt too long (max 1000 chars)" });
 
-      // Deduct coins for image generation
+      const safeVisibility = visibility === "public" ? "public" : "private";
+      const safeStyle = typeof style === "string" ? style.slice(0, 50) : "Realistic";
+      const safeSizeLabel = typeof sizeLabel === "string" ? sizeLabel.slice(0, 50) : "Custom";
+
+      const [w, h] = (size || "512x512").split("x").map(Number);
+      const width = Math.min(Math.max(w || 512, 64), 2560);
+      const height = Math.min(Math.max(h || 512, 64), 2560);
+
       const currentUser = await storage.getUser(req.session.userId!);
+      let coinsDeducted = false;
       if (currentUser?.plan !== "ultra") {
-        const canGenerate = await storage.deductCoins(req.session.userId!, 30, "image_generate", "AI Image Generation");
+        const canGenerate = await storage.deductCoins(req.session.userId!, COIN_COSTS.imageGenerate, "image_generate", "AI Image Generation");
         if (!canGenerate) {
-          return res.status(402).json({ message: "Not enough coins. You need 30 coins to generate an image." });
+          return res.status(402).json({ message: `Not enough coins. Image generation costs ${COIN_COSTS.imageGenerate} coins.` });
         }
+        coinsDeducted = true;
       }
+
+      let imageUrl = "";
 
       const settings = await storage.getSettings();
       const imgApiKey = settings.image_api_key;
-
-      // Try OpenAI if configured
       if (imgApiKey) {
         try {
           const resp = await fetch("https://api.openai.com/v1/images/generations", {
@@ -802,18 +812,61 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
             body: JSON.stringify({ prompt, n: 1, size: size || "512x512" }),
           });
           const data = await resp.json() as any;
-          if (data.data?.[0]?.url) {
-            await storage.logAction(req.session.userId!, "image_gen", `Image generated: ${prompt.slice(0, 50)}`, req.ip);
-            return res.json({ url: data.data[0].url });
-          }
+          if (data.data?.[0]?.url) imageUrl = data.data[0].url;
         } catch (e: any) { console.error("OpenAI image gen failed:", e.message); }
       }
 
-      // Fallback: Pollinations.ai (free, no API key needed)
-      const [w, h] = (size || "512x512").split("x").map(Number);
-      const pollinationsUrl = buildPollinationsUrl(prompt, w || 512, h || 512);
-      await storage.logAction(req.session.userId!, "image_gen", `Image generated via Pollinations: ${prompt.slice(0, 50)}`, req.ip);
-      res.json({ url: pollinationsUrl });
+      if (!imageUrl) {
+        const pollinationsUrl = buildPollinationsUrl(prompt, width, height);
+        try {
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), 30000);
+          const imgResp = await fetch(pollinationsUrl, { signal: controller.signal });
+          clearTimeout(timeout);
+          if (imgResp.ok) {
+            const buffer = Buffer.from(await imgResp.arrayBuffer());
+            const contentType = imgResp.headers.get("content-type") || "image/jpeg";
+            imageUrl = `data:${contentType};base64,${buffer.toString("base64")}`;
+          } else {
+            imageUrl = pollinationsUrl;
+          }
+        } catch {
+          imageUrl = pollinationsUrl;
+        }
+      }
+
+      if (!imageUrl) {
+        if (coinsDeducted) await storage.addCoins(req.session.userId!, COIN_COSTS.imageGenerate, "refund", "Image generation failed — refund");
+        return res.status(500).json({ message: "Image generation failed. Please try again." });
+      }
+
+      const saved = await storage.createGeneratedImage({
+        userId: req.session.userId!,
+        prompt: prompt.slice(0, 1000),
+        style: safeStyle,
+        width,
+        height,
+        sizeLabel: safeSizeLabel,
+        imageUrl,
+        visibility: safeVisibility,
+      });
+
+      await storage.logAction(req.session.userId!, "image_gen", `Image generated: ${prompt.slice(0, 50)}`, req.ip);
+      res.json({ url: imageUrl, id: saved.id });
+    } catch (e: any) { res.status(500).json({ message: e.message }); }
+  });
+
+  app.get("/api/tools/image/explore", async (_req, res) => {
+    try {
+      const images = await storage.getPublicImages(50);
+      res.json(images);
+    } catch (e: any) { res.status(500).json({ message: e.message }); }
+  });
+
+  app.get("/api/tools/image/my", requireAuth, async (req, res) => {
+    try {
+      const images = await storage.getUserImages(req.session.userId!);
+      res.json(images);
     } catch (e: any) { res.status(500).json({ message: e.message }); }
   });
 
