@@ -1,13 +1,18 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, boolean, timestamp, serial, pgEnum } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, boolean, timestamp, serial, pgEnum, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-export const roleEnum = pgEnum("user_role", ["admin", "agent", "teacher", "user"]);
+// Enums
+export const roleEnum = pgEnum("user_role", ["superadmin", "workspaceadmin", "supportuser", "agent", "teacher", "user"]);
 export const planEnum = pgEnum("subscription_plan", ["free", "basic", "pro", "premium", "ultra"]);
 export const paymentStatusEnum = pgEnum("payment_status", ["pending", "approved", "rejected"]);
 export const apiStatusEnum = pgEnum("api_status", ["active", "disabled"]);
+export const noteStatusEnum = pgEnum("note_status", ["draft", "published", "archived"]);
+export const documentStatusEnum = pgEnum("document_status", ["processing", "ready", "failed"]);
+export const workspaceMemberRoleEnum = pgEnum("workspace_member_role", ["admin", "member", "viewer"]);
 
+// Users
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
@@ -17,13 +22,40 @@ export const users = pgTable("users", {
   role: roleEnum("role").notNull().default("user"),
   plan: planEnum("plan").notNull().default("free"),
   isActive: boolean("is_active").notNull().default(true),
+  isBanned: boolean("is_banned").notNull().default(false),
+  theme: text("theme").notNull().default("light"),
+  dailySummaryCount: integer("daily_summary_count").notNull().default(0),
+  dailySummaryDate: timestamp("daily_summary_date"),
+  totalSummaries: integer("total_summaries").notNull().default(0),
+  totalDocuments: integer("total_documents").notNull().default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+// Workspaces
+export const workspaces = pgTable("workspaces", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description"),
+  ownerId: integer("owner_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  maxMembers: integer("max_members").notNull().default(5),
+  maxSummariesPerDay: integer("max_summaries_per_day").notNull().default(50),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const workspaceMembers = pgTable("workspace_members", {
+  id: serial("id").primaryKey(),
+  workspaceId: integer("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  role: workspaceMemberRoleEnum("role").notNull().default("member"),
+  joinedAt: timestamp("joined_at").notNull().defaultNow(),
+});
+
+// Chats
 export const chats = pgTable("chats", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   title: text("title").notNull().default("New Chat"),
+  documentId: integer("document_id"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -36,6 +68,72 @@ export const chatMessages = pgTable("chat_messages", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+// Notes
+export const notes = pgTable("notes", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  workspaceId: integer("workspace_id").references(() => workspaces.id, { onDelete: "set null" }),
+  title: text("title").notNull(),
+  content: text("content").notNull().default(""),
+  sourceUrl: text("source_url"),
+  sourceType: text("source_type"),
+  aiSummary: text("ai_summary"),
+  aiQnA: text("ai_qna"),
+  tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
+  folder: text("folder").notNull().default("General"),
+  status: noteStatusEnum("status").notNull().default("draft"),
+  isPublic: boolean("is_public").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// Documents
+export const documents = pgTable("documents", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  fileType: text("file_type").notNull(),
+  fileSize: integer("file_size"),
+  content: text("content"),
+  summary: text("summary"),
+  sectionSummary: text("section_summary"),
+  qnaList: text("qna_list"),
+  status: documentStatusEnum("status").notNull().default("processing"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// Flashcards
+export const flashcards = pgTable("flashcards", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  sourceType: text("source_type"),
+  sourceId: integer("source_id"),
+  cards: jsonb("cards").notNull().default(sql`'[]'::jsonb`),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// Quizzes
+export const quizzes = pgTable("quizzes", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  questions: jsonb("questions").notNull().default(sql`'[]'::jsonb`),
+  sourceType: text("source_type"),
+  sourceId: integer("source_id"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// Mind Maps
+export const mindMaps = pgTable("mind_maps", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  mapData: jsonb("map_data").notNull().default(sql`'{}'::jsonb`),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// Subscriptions
 export const subscriptions = pgTable("subscriptions", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
@@ -45,6 +143,7 @@ export const subscriptions = pgTable("subscriptions", {
   isActive: boolean("is_active").notNull().default(true),
 });
 
+// Payments
 export const payments = pgTable("payments", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
@@ -57,6 +156,7 @@ export const payments = pgTable("payments", {
   reviewedAt: timestamp("reviewed_at"),
 });
 
+// Admin Settings
 export const adminSettings = pgTable("admin_settings", {
   id: serial("id").primaryKey(),
   key: text("key").notNull().unique(),
@@ -64,6 +164,7 @@ export const adminSettings = pgTable("admin_settings", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
+// API Modules
 export const apiModules = pgTable("api_modules", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
@@ -72,30 +173,48 @@ export const apiModules = pgTable("api_modules", {
   apiKey: text("api_key"),
   provider: text("provider"),
   status: apiStatusEnum("status").notNull().default("active"),
+  isPrimary: boolean("is_primary").notNull().default(true),
+  backupFor: integer("backup_for").references((): any => apiModules.id),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
-export const toolUsage = pgTable("tool_usage", {
+// Feature Toggles
+export const featureToggles = pgTable("feature_toggles", {
+  id: serial("id").primaryKey(),
+  key: text("key").notNull().unique(),
+  label: text("label").notNull(),
+  description: text("description"),
+  isEnabled: boolean("is_enabled").notNull().default(true),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// Usage Logs
+export const usageLogs = pgTable("usage_logs", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
-  toolName: text("tool_name").notNull(),
-  videoUrl: text("video_url"),
-  language: text("language"),
+  action: text("action").notNull(),
+  details: text("details"),
+  ipAddress: text("ip_address"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+// Sessions
 export const sessions = pgTable("sessions", {
   sid: varchar("sid").primaryKey(),
   sess: text("sess").notNull(),
   expire: timestamp("expire").notNull(),
 });
 
+// Insert Schemas
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
-export const insertChatSchema = createInsertSchema(chats).omit({ id: true, createdAt: true });
-export const insertChatMessageSchema = createInsertSchema(chatMessages).omit({ id: true, createdAt: true });
+export const insertNoteSchema = createInsertSchema(notes).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertDocumentSchema = createInsertSchema(documents).omit({ id: true, createdAt: true });
+export const insertFlashcardSchema = createInsertSchema(flashcards).omit({ id: true, createdAt: true });
+export const insertQuizSchema = createInsertSchema(quizzes).omit({ id: true, createdAt: true });
 export const insertPaymentSchema = createInsertSchema(payments).omit({ id: true, createdAt: true, reviewedAt: true, status: true, adminNote: true });
 export const insertApiModuleSchema = createInsertSchema(apiModules).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertWorkspaceSchema = createInsertSchema(workspaces).omit({ id: true, createdAt: true });
 
 export const loginSchema = z.object({
   email: z.string().email(),
@@ -108,28 +227,51 @@ export const registerSchema = z.object({
   password: z.string().min(6),
 });
 
+// Types
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
+export type Workspace = typeof workspaces.$inferSelect;
+export type WorkspaceMember = typeof workspaceMembers.$inferSelect;
 export type Chat = typeof chats.$inferSelect;
 export type ChatMessage = typeof chatMessages.$inferSelect;
+export type Note = typeof notes.$inferSelect;
+export type Document = typeof documents.$inferSelect;
+export type Flashcard = typeof flashcards.$inferSelect;
+export type Quiz = typeof quizzes.$inferSelect;
+export type MindMap = typeof mindMaps.$inferSelect;
 export type Payment = typeof payments.$inferSelect;
-export type Subscription = typeof subscriptions.$inferSelect;
-export type AdminSetting = typeof adminSettings.$inferSelect;
 export type ApiModule = typeof apiModules.$inferSelect;
 export type InsertApiModule = z.infer<typeof insertApiModuleSchema>;
+export type FeatureToggle = typeof featureToggles.$inferSelect;
 
+// Plan metadata
 export const PLAN_PRICES: Record<string, number> = {
-  free: 0,
-  basic: 199,
-  pro: 499,
-  premium: 999,
-  ultra: 1999,
+  free: 0, basic: 199, pro: 499, premium: 999, ultra: 1999,
 };
 
 export const PLAN_FEATURES: Record<string, string[]> = {
-  free: ["Hindi transcripts", "5 transcripts/day", "Basic AI chat (10 msgs/day)"],
-  basic: ["All languages", "50 transcripts/day", "AI chat (100 msgs/day)", "Video summarizer"],
-  pro: ["Unlimited transcripts", "AI chat (500 msgs/day)", "Script generator", "AI Writer"],
-  premium: ["Everything in Pro", "Image generator", "Priority support", "Advanced tools"],
-  ultra: ["Unlimited everything", "API access", "Dedicated support", "White-label tools"],
+  free: ["Hindi transcripts", "5 summaries/day", "AI chat (10 msgs/day)", "3 notes"],
+  basic: ["All languages", "50 summaries/day", "AI chat (100 msgs/day)", "Unlimited notes", "Document upload"],
+  pro: ["Unlimited summaries", "AI chat (500 msgs/day)", "Script generator", "Flashcards & Quizzes", "Mind maps"],
+  premium: ["Everything in Pro", "Image generator", "Workspace (5 members)", "Priority support", "Export to PDF/DOCX"],
+  ultra: ["Unlimited everything", "API access", "Unlimited workspaces", "Dedicated support", "White-label"],
 };
+
+export const PLAN_LIMITS: Record<string, { dailySummaries: number; documents: number; chatMessages: number }> = {
+  free: { dailySummaries: 5, documents: 3, chatMessages: 10 },
+  basic: { dailySummaries: 50, documents: 20, chatMessages: 100 },
+  pro: { dailySummaries: -1, documents: 100, chatMessages: 500 },
+  premium: { dailySummaries: -1, documents: -1, chatMessages: -1 },
+  ultra: { dailySummaries: -1, documents: -1, chatMessages: -1 },
+};
+
+export const DEFAULT_FEATURES = [
+  { key: "youtube_tools", label: "YouTube Tools", description: "Transcript generator, summarizer" },
+  { key: "pdf_tools", label: "PDF & Document Tools", description: "Upload and summarize documents" },
+  { key: "web_summarizer", label: "Web Summarizer", description: "Summarize web articles" },
+  { key: "audio_transcription", label: "Audio Transcription", description: "Transcribe audio files" },
+  { key: "flashcards", label: "Flashcards", description: "Generate flashcards from content" },
+  { key: "mind_maps", label: "Mind Maps", description: "Generate mind maps" },
+  { key: "ai_detector", label: "AI Content Detector", description: "Detect AI-generated content" },
+  { key: "ai_image_gen", label: "AI Image Generator", description: "Generate images with AI" },
+];

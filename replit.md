@@ -1,48 +1,124 @@
-# AstraGpt - AI Tools for YouTube Creators
+# AstraGpt — AI Productivity & Learning Platform
 
 ## Overview
-A full-featured AI tools platform for YouTube creators, similar to NoteGPT. Built with React/TypeScript/Express/PostgreSQL.
+A full-featured AI productivity and learning platform similar to NoteGPT, built with React/TypeScript/Express/PostgreSQL. Features YouTube transcript generation, document summarization, AI chat, notes library, flashcards, quizzes, mind maps, AI writer, image generation, UPI payments, workspace collaboration, and a comprehensive admin panel.
 
-## Tech Stack
-- Frontend: React 18, TypeScript, TailwindCSS, shadcn/ui
-- Backend: Express.js, Node.js
-- Database: PostgreSQL (Drizzle ORM)
-- Auth: Express sessions + bcryptjs
+## Architecture
+- **Frontend**: React + TypeScript + Vite, TanStack Query, Wouter routing, Shadcn UI, Tailwind CSS
+- **Backend**: Node.js + Express + TypeScript
+- **Database**: PostgreSQL via Drizzle ORM
+- **AI**: OpenRouter API (GPT-3.5/4, Claude, etc.) + OpenAI for images
 
-## Key Features
-1. **YouTube Transcript Generator** - Free in Hindi, other languages require login
-2. **AI Chat** - Per-user chat history (never shared across accounts)
-3. **Video Summarizer, Script Generator, AI Writer, Image Generator** - AI-powered tools
-4. **Subscription Plans** - Free/Basic/Pro/Premium/Ultra (₹199-₹1999/month)
-5. **UPI Payment System** - QR code generation, UTR verification workflow
-6. **Admin Panel** - User management, payment approval, API modules, settings
-7. **Role-Based Access** - Admin, Agent, Teacher, User roles
-8. **Google Login** - Admin-controlled (can enable/disable, set Client ID/Secret)
+## Stack
+- `shared/schema.ts` — Drizzle schema + Zod insert schemas + TypeScript types
+- `server/storage.ts` — Database storage interface (IStorage + DatabaseStorage)
+- `server/routes.ts` — Express API routes
+- `client/src/App.tsx` — Routing and app structure
+- `client/src/components/AppLayout.tsx` — Sidebar layout for authenticated pages
+- `client/src/components/ThemeProvider.tsx` — Dark/light mode context
+
+## User Roles
+1. `superadmin` — Full platform access
+2. `workspaceadmin` — Workspace management
+3. `supportuser` — Support operations
+4. `agent` — Agent operations
+5. `teacher` — Teaching features
+6. `user` — Standard user
+
+## Plans & Pricing (UPI-based)
+- **free** — ₹0/mo
+- **basic** — ₹199/mo
+- **pro** — ₹499/mo (most popular)
+- **premium** — ₹999/mo
+- **ultra** — ₹1999/mo
 
 ## Default Credentials
-- Admin: admin@astragpt.ai / admin123
-- Demo User: demo@astragpt.ai / demo123
+- Admin: `admin@astragpt.ai` / `admin123` (superadmin, ultra plan)
+- Demo: `demo@astragpt.ai` / `demo123`
+
+## Pages / Routes
+### Public
+- `/` — Home page (hero, tools grid, pricing preview)
+- `/login` — Login
+- `/register` — Registration
+- `/pricing` — Full pricing page
+- `/payment` — UPI payment page
+
+### Authenticated (AppLayout sidebar)
+- `/dashboard` — User dashboard with stats
+- `/chat` — AI Chat with conversation history
+- `/notes` — Notes library
+- `/notes/:id` — Note detail with AI summary
+- `/documents` — Document summarizer (text paste)
+- `/flashcards` — AI flashcard generator
+- `/quiz` — AI quiz generator
+- `/mindmap` — AI mind map generator
+- `/tools/transcript` — YouTube transcript tool
+- `/tools/writer` — AI content writer
+- `/tools/image` — AI image generator
+- `/settings` — User profile and settings
+
+### Admin
+- `/admin` — Admin panel (users, payments, API modules, feature toggles, workspaces, logs, settings)
 
 ## Database Tables
-- users, chats, chat_messages, subscriptions, payments, admin_settings, api_modules, tool_usage, sessions
+- `users` — User accounts with roles, plans, usage stats
+- `chat_sessions` — AI chat conversations
+- `chat_messages` — Individual messages
+- `notes` — User notes with AI summaries
+- `documents` — Uploaded/pasted documents with AI analysis
+- `flashcards` — AI-generated flashcard decks
+- `quizzes` — AI-generated quiz sets
+- `mind_maps` — AI-generated mind map data
+- `payments` — UPI payment submissions and status
+- `admin_settings` — Key-value platform settings
+- `api_modules` — AI provider API configuration
+- `feature_toggles` — Per-feature on/off switches
+- `usage_logs` — Action audit log
+- `workspaces` — Collaboration workspaces
+- `workspace_members` — Workspace membership
+- `sessions` — Express session store
 
-## Routes
-- / - Homepage with hero, tools grid, pricing
-- /login, /register - Auth pages
-- /dashboard - User dashboard
-- /tools - All tools listing
-- /tools/transcript - YouTube Transcript Generator (free Hindi)
-- /tools/summarizer, /tools/script, /tools/writer, /tools/image - Premium tools
-- /chat - AI Chat with per-user history
-- /payment?plan=X - UPI payment page
-- /pricing - Pricing plans
-- /admin - Admin panel (admin/agent roles only)
+## API Endpoints
+- `POST /api/auth/register|login|logout` — Authentication
+- `GET /api/auth/me` — Current user
+- `GET/POST /api/chats` — Chat sessions
+- `POST /api/chats/:id/messages` — Send chat message (AI response)
+- `GET/POST/PATCH/DELETE /api/notes` — Notes CRUD
+- `POST /api/notes/:id/summarize` — AI note summary
+- `POST /api/documents/text` — Summarize pasted text
+- `GET/POST/DELETE /api/flashcards` — Flashcard decks
+- `POST /api/flashcards/generate` — AI flashcard generation
+- `GET/POST/DELETE /api/quizzes` — Quiz sets
+- `POST /api/quizzes/generate` — AI quiz generation
+- `GET/POST/DELETE /api/mindmaps` — Mind maps
+- `POST /api/mindmaps/generate` — AI mind map generation
+- `POST /api/tools/transcript` — YouTube transcript
+- `POST /api/tools/write` — AI writer
+- `POST /api/tools/image` — Image generation
+- `POST /api/tools/detect` — AI content detector
+- `POST /api/payments` — Submit UPI payment
+- `GET /api/settings/public` — Public settings
+- Admin endpoints under `/api/admin/*`
 
-## API Routes
-- POST /api/auth/login, register, logout
-- GET /api/auth/me
-- GET /api/settings/public
-- POST /api/tools/transcript, summarize, script, write, image
-- GET/POST/DELETE /api/chats, /api/chats/:id/messages
-- POST/GET /api/payments, /api/payments/my
-- GET/PATCH /api/admin/users, payments, api-modules, settings
+## Admin Settings Keys
+- `openrouter_api_key` — OpenRouter API key for AI features
+- `image_api_key` — OpenAI API key for image generation
+- `upi_id` — UPI ID for payments
+- `google_login_enabled` — "true"/"false"
+- `google_client_id`, `google_client_secret` — Google OAuth
+- `max_file_size`, `max_video_duration` — Upload limits
+
+## Feature Toggles
+- `youtube_tools`, `pdf_tools`, `web_summarizer`, `audio_transcription`
+- `flashcards`, `mind_maps`, `ai_detector`, `ai_image_gen`
+
+## Dark Mode
+ThemeProvider wraps the entire app. Theme stored in localStorage as `astragpt-theme`. Toggle available via AppLayout header and home page navbar.
+
+## Key Notes
+- DB was migrated directly with raw SQL (drizzle-kit push has interactive prompt issue)
+- `apiRequest` returns `Promise<Response>` — callers must call `.json()` on the result
+- Without an OpenRouter API key, tools return demo/placeholder responses
+- YouTube transcript falls back to demo text if video has no CC subtitles
+- UPI QR code generated from `api.qrserver.com` with the admin's configured UPI ID
