@@ -482,12 +482,6 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         if (agent) systemPrompt = agent.systemPrompt;
       }
 
-      // Deduct coin for chat message (1 coin per message)
-      const user = await storage.getUser(req.session.userId!);
-      if (user && user.plan !== "ultra" && user.coins > 0) {
-        await storage.deductCoins(req.session.userId!, 1, "chat_message", "AI Chat message");
-      }
-
       const response = await callOpenRouter(message, systemPrompt, model);
       const msg = await storage.createChatMessage(parseInt(req.params.id), req.session.userId!, message, response);
       await storage.logAction(req.session.userId!, "chat_message", `Chat message sent`, req.ip);
@@ -572,6 +566,8 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     try {
       const { content } = req.body;
       if (!content) return res.status(400).json({ message: "Content required" });
+      const canProcess = await storage.deductCoins(req.session.userId!, COIN_COSTS.documentSummary, "document_summary", "Document Summary");
+      if (!canProcess) return res.status(402).json({ message: `Not enough coins. Document Summary costs ${COIN_COSTS.documentSummary} coins.` });
       const doc = await storage.createDocument({
         userId: req.session.userId!, name: "Pasted Text",
         fileType: "text", content, status: "processing",
@@ -600,6 +596,8 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   app.post("/api/flashcards/generate", requireAuth, async (req, res) => {
     try {
       const { topic, title } = req.body;
+      const canGenerate = await storage.deductCoins(req.session.userId!, COIN_COSTS.flashcardGenerate, "flashcard_generate", "Flashcard Generation");
+      if (!canGenerate) return res.status(402).json({ message: `Not enough coins. Flashcard Generation costs ${COIN_COSTS.flashcardGenerate} coins.` });
       const settings = await storage.getSettings();
       const raw = await callAI(`Generate 10 flashcards for the topic: "${topic}". Format each card as:\nQ: [question]\nA: [answer]\n\nMake them educational and comprehensive.`, settings);
       const cards: any[] = [];
@@ -639,6 +637,8 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   app.post("/api/quizzes/generate", requireAuth, async (req, res) => {
     try {
       const { topic, title } = req.body;
+      const canGenerate = await storage.deductCoins(req.session.userId!, COIN_COSTS.quizGenerate, "quiz_generate", "Quiz Generation");
+      if (!canGenerate) return res.status(402).json({ message: `Not enough coins. Quiz Generation costs ${COIN_COSTS.quizGenerate} coins.` });
       const settings = await storage.getSettings();
       const raw = await callAI(`Generate exactly 5 multiple choice quiz questions about "${topic}". Respond ONLY with a valid JSON array in this exact format (no extra text):\n[\n  {\n    "question": "...",\n    "options": ["A", "B", "C", "D"],\n    "answer": "A",\n    "explanation": "..."\n  }\n]`, settings);
       let questions: any[] = [];
@@ -667,6 +667,8 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   app.post("/api/mindmaps/generate", requireAuth, async (req, res) => {
     try {
       const { topic, title } = req.body;
+      const canGenerate = await storage.deductCoins(req.session.userId!, COIN_COSTS.mindmapGenerate, "mindmap_generate", "Mind Map Generation");
+      if (!canGenerate) return res.status(402).json({ message: `Not enough coins. Mind Map Generation costs ${COIN_COSTS.mindmapGenerate} coins.` });
       const settings = await storage.getSettings();
       const raw = await callAI(`Create a mind map for "${topic}". Respond ONLY with valid JSON (no extra text) in this exact format:\n{"id":"root","label":"${topic}","children":[{"id":"1","label":"subtopic1","children":[{"id":"1a","label":"detail1"},{"id":"1b","label":"detail2"}]},{"id":"2","label":"subtopic2","children":[{"id":"2a","label":"detail3"}]}]}`, settings);
       let mapData: any;
@@ -702,15 +704,14 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
   });
 
-  app.post("/api/tools/transcript", async (req, res) => {
+  app.post("/api/tools/transcript", requireAuth, async (req, res) => {
     try {
       const { url, language } = req.body;
       if (!url) return res.status(400).json({ message: "URL required" });
 
-      // Require login for non-Hindi languages
-      if (language && language !== "hi" && !req.session.userId) {
-        return res.status(401).json({ message: "Login required for non-Hindi transcripts" });
-      }
+      // Deduct coins for transcript
+      const canProcess = await storage.deductCoins(req.session.userId!, COIN_COSTS.youtubeTranscript, "youtube_transcript", "YouTube Transcript");
+      if (!canProcess) return res.status(402).json({ message: `Not enough coins. YouTube Transcript costs ${COIN_COSTS.youtubeTranscript} coins.` });
 
       // Extract video ID
       const videoId = extractVideoId(url);
@@ -740,9 +741,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       }
 
       // Log usage
-      if (req.session.userId) {
-        await storage.logAction(req.session.userId, "transcript", `Transcript fetched for videoId: ${videoId}`, req.ip);
-      }
+      await storage.logAction(req.session.userId!, "transcript", `Transcript fetched for videoId: ${videoId}`, req.ip);
 
       res.json({ transcript: transcriptText, videoId, summary, timestamps });
     } catch (e: any) {
@@ -766,6 +765,8 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   app.post("/api/tools/write", requireAuth, async (req, res) => {
     try {
       const { topic, contentType, tone, length } = req.body;
+      const canWrite = await storage.deductCoins(req.session.userId!, COIN_COSTS.aiWriter, "ai_writer", "AI Writer");
+      if (!canWrite) return res.status(402).json({ message: `Not enough coins. AI Writer costs ${COIN_COSTS.aiWriter} coins.` });
       const lengthMap: any = { short: 300, medium: 600, long: 1200 };
       const words = lengthMap[length] || 600;
       const settings = await storage.getSettings();

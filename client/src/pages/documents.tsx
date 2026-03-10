@@ -8,7 +8,9 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useUser } from "@/hooks/use-user";
 import type { Document } from "@shared/schema";
+import { COIN_COSTS } from "@shared/schema";
 import {
   Upload, FileText, Trash2, Sparkles, MessageSquare,
   CheckCircle, Clock, XCircle, Eye,
@@ -16,6 +18,7 @@ import {
 import { cn } from "@/lib/utils";
 
 export default function DocumentsPage() {
+  const { user } = useUser();
   const { toast } = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
   const [selectedDoc, setSelectedDoc] = useState<Document | null>(null);
@@ -126,12 +129,15 @@ export default function DocumentsPage() {
               <Button
                 className="w-full"
                 onClick={() => textSummarizeMutation.mutate(textInput)}
-                disabled={!textInput || textSummarizeMutation.isPending}
+                disabled={!textInput || textSummarizeMutation.isPending || (user?.plan !== "ultra" && (user?.coins ?? 0) < COIN_COSTS.documentSummary)}
                 data-testid="button-summarize-text"
               >
                 <Sparkles className="w-4 h-4 mr-2" />
-                {textSummarizeMutation.isPending ? "Summarizing..." : "Summarize Text"}
+                {textSummarizeMutation.isPending ? "Summarizing..." : <><span>Summarize Text</span><Badge variant="secondary" className="ml-2 text-xs">{COIN_COSTS.documentSummary} coins</Badge></>}
               </Button>
+              {user && user.plan !== "ultra" && (user.coins ?? 0) < COIN_COSTS.documentSummary && (
+                <p className="text-xs text-destructive text-center">Not enough coins. You have {user.coins ?? 0} coins.</p>
+              )}
             </div>
 
             {/* Document List */}

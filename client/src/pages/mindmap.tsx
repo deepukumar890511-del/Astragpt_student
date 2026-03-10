@@ -5,9 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useUser } from "@/hooks/use-user";
 import type { MindMap } from "@shared/schema";
+import { COIN_COSTS } from "@shared/schema";
 import { Plus, Network, Sparkles, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -44,6 +47,7 @@ function MindMapViz({ node, depth = 0 }: { node: MapNode; depth?: number }) {
 }
 
 export default function MindMapPage() {
+  const { user } = useUser();
   const { toast } = useToast();
   const [selected, setSelected] = useState<MindMap | null>(null);
   const [showCreate, setShowCreate] = useState(false);
@@ -148,9 +152,13 @@ export default function MindMapPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>
-            <Button onClick={() => generateMutation.mutate()} disabled={!topic || generateMutation.isPending} data-testid="button-generate-mindmap">
-              <Sparkles className="w-4 h-4 mr-1" />{generateMutation.isPending ? "Generating..." : "Generate"}
+            <Button onClick={() => generateMutation.mutate()} disabled={!topic || generateMutation.isPending || (user?.plan !== "ultra" && (user?.coins ?? 0) < COIN_COSTS.mindmapGenerate)} data-testid="button-generate-mindmap">
+              <Sparkles className="w-4 h-4 mr-1" />
+              {generateMutation.isPending ? "Generating..." : <><span>Generate</span><Badge variant="secondary" className="ml-2 text-xs">{COIN_COSTS.mindmapGenerate} coins</Badge></>}
             </Button>
+            {user && user.plan !== "ultra" && (user.coins ?? 0) < COIN_COSTS.mindmapGenerate && (
+              <p className="text-xs text-destructive text-center mt-1">Not enough coins. You have {user.coins ?? 0} coins.</p>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

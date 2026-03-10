@@ -11,10 +11,10 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { AppLayout } from "@/components/AppLayout";
 import { MarkdownRenderer } from "@/components/MarkdownRenderer";
 import type { Chat, ChatMessage } from "@shared/schema";
-import { AI_MODELS, COIN_COSTS } from "@shared/schema";
+import { AI_MODELS } from "@shared/schema";
 import {
   Send, Plus, Trash2, MessageSquare, Sparkles,
-  ChevronLeft, ChevronDown, Coins, Bot,
+  ChevronLeft, ChevronDown, Bot,
 } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
@@ -314,11 +314,6 @@ export default function ChatPage() {
               </DropdownMenuContent>
             </DropdownMenu>
 
-            {/* Coin balance */}
-            <div className="flex items-center gap-1 text-xs text-amber-500 font-medium bg-amber-500/10 rounded-full px-2 py-0.5">
-              <Coins className="w-3 h-3" />
-              <span>{user.coins ?? 0}</span>
-            </div>
           </div>
 
           {/* Messages */}
@@ -434,9 +429,6 @@ export default function ChatPage() {
                   <Send className="w-4 h-4" />
                 </Button>
               </div>
-              <p className="text-xs text-muted-foreground mt-1.5 text-center">
-                {COIN_COSTS.chatMessage} coin per message · {user.coins ?? 0} coins remaining
-              </p>
             </div>
           </div>
         </div>

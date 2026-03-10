@@ -372,9 +372,10 @@ export const COIN_COSTS: Record<string, number> = {
   thumbnailGenerate: 40,
   imageGenerate: 30,
   documentSummary: 20,
-  chatMessage: 1,
   quizGenerate: 15,
   flashcardGenerate: 15,
+  mindmapGenerate: 15,
+  aiWriter: 10,
 };
 
 export const DEFAULT_FEATURES = [

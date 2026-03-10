@@ -70,7 +70,7 @@ const FAQ = [
   },
   {
     q: "What are coins and how do I use them?",
-    a: "Coins are credits used to access AI features. Each plan gets a monthly coin allocation: AI chat costs 1 coin, document summaries cost 20 coins, image generation costs 30 coins, and thumbnails cost 40 coins. Ultra plan users have unlimited coins.",
+    a: "Coins are credits used to access AI features. Each plan gets a monthly coin allocation: YouTube transcript costs 10, Flashcards/Quiz/Mind Map cost 15, AI Writer costs 10, Document Summary costs 20, Image Generation costs 30, and Thumbnail costs 40 coins. AI Chat is always free. Ultra plan users have unlimited coins.",
   },
   {
     q: "Can I switch plans?",
@@ -169,13 +169,14 @@ export default function PricingPage() {
             <p className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
               <Coins className="w-4 h-4 text-amber-500" />Coin Costs per Feature
             </p>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2">
               {[
-                { label: "AI Chat", cost: 1 },
                 { label: "YT Transcript", cost: 10 },
                 { label: "Flashcards", cost: 15 },
                 { label: "Quiz", cost: 15 },
+                { label: "Mind Map", cost: 15 },
                 { label: "Doc Summary", cost: 20 },
+                { label: "AI Writer", cost: 10 },
                 { label: "Image Gen", cost: 30 },
                 { label: "Thumbnail", cost: 40 },
               ].map((item) => (

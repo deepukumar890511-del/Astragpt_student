@@ -9,6 +9,8 @@ import { apiRequest } from "@/lib/queryClient";
 import { useUser } from "@/hooks/use-user";
 import { MarkdownRenderer } from "@/components/MarkdownRenderer";
 import { Link } from "wouter";
+import { Badge } from "@/components/ui/badge";
+import { COIN_COSTS } from "@shared/schema";
 import { Wand2, Copy, Sparkles, Eye, Edit3 } from "lucide-react";
 
 const CONTENT_TYPES = [
@@ -127,12 +129,15 @@ export default function WriterPage() {
             <Button
               className="w-full"
               onClick={() => generateMutation.mutate()}
-              disabled={!topic || generateMutation.isPending}
+              disabled={!topic || generateMutation.isPending || (user?.plan !== "ultra" && (user?.coins ?? 0) < COIN_COSTS.aiWriter)}
               data-testid="button-generate-content"
             >
               <Sparkles className="w-4 h-4 mr-2" />
-              {generateMutation.isPending ? "Writing..." : "Generate Content"}
+              {generateMutation.isPending ? "Writing..." : <><span>Generate Content</span><Badge variant="secondary" className="ml-2 text-xs">{COIN_COSTS.aiWriter} coins</Badge></>}
             </Button>
+            {user && user.plan !== "ultra" && (user.coins ?? 0) < COIN_COSTS.aiWriter && (
+              <p className="text-xs text-destructive text-center mt-1">Not enough coins. You have {user.coins ?? 0} coins.</p>
+            )}
           </div>
 
           {/* Output */}

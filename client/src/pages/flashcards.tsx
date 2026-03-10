@@ -9,7 +9,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useUser } from "@/hooks/use-user";
 import type { Flashcard } from "@shared/schema";
+import { COIN_COSTS } from "@shared/schema";
 import { Plus, FlipHorizontal, Sparkles, ChevronLeft, ChevronRight, Trash2, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -49,6 +51,7 @@ function FlashCard({ card, index, total }: { card: CardData; index: number; tota
 }
 
 export default function FlashcardsPage() {
+  const { user } = useUser();
   const { toast } = useToast();
   const [selected, setSelected] = useState<Flashcard | null>(null);
   const [cardIndex, setCardIndex] = useState(0);
@@ -199,11 +202,15 @@ export default function FlashcardsPage() {
             <Button variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>
             <Button
               onClick={() => generateMutation.mutate()}
-              disabled={!topic || generateMutation.isPending}
+              disabled={!topic || generateMutation.isPending || (user?.plan !== "ultra" && (user?.coins ?? 0) < COIN_COSTS.flashcardGenerate)}
               data-testid="button-generate-flashcards"
             >
-              <Sparkles className="w-4 h-4 mr-1" />{generateMutation.isPending ? "Generating..." : "Generate"}
+              <Sparkles className="w-4 h-4 mr-1" />
+              {generateMutation.isPending ? "Generating..." : <><span>Generate</span><Badge variant="secondary" className="ml-2 text-xs">{COIN_COSTS.flashcardGenerate} coins</Badge></>}
             </Button>
+            {user && user.plan !== "ultra" && (user.coins ?? 0) < COIN_COSTS.flashcardGenerate && (
+              <p className="text-xs text-destructive text-center mt-1">Not enough coins. You have {user.coins ?? 0} coins.</p>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

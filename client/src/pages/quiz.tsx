@@ -10,13 +10,16 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useUser } from "@/hooks/use-user";
 import type { Quiz } from "@shared/schema";
+import { COIN_COSTS } from "@shared/schema";
 import { Plus, HelpCircle, Sparkles, Trash2, CheckCircle, XCircle, Trophy } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface Question { question: string; options: string[]; answer: string; explanation?: string; }
 
 export default function QuizPage() {
+  const { user } = useUser();
   const { toast } = useToast();
   const [selected, setSelected] = useState<Quiz | null>(null);
   const [showCreate, setShowCreate] = useState(false);
@@ -214,9 +217,13 @@ export default function QuizPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>
-            <Button onClick={() => generateMutation.mutate()} disabled={!topic || generateMutation.isPending} data-testid="button-generate-quiz">
-              <Sparkles className="w-4 h-4 mr-1" />{generateMutation.isPending ? "Generating..." : "Generate Quiz"}
+            <Button onClick={() => generateMutation.mutate()} disabled={!topic || generateMutation.isPending || (user?.plan !== "ultra" && (user?.coins ?? 0) < COIN_COSTS.quizGenerate)} data-testid="button-generate-quiz">
+              <Sparkles className="w-4 h-4 mr-1" />
+              {generateMutation.isPending ? "Generating..." : <><span>Generate Quiz</span><Badge variant="secondary" className="ml-2 text-xs">{COIN_COSTS.quizGenerate} coins</Badge></>}
             </Button>
+            {user && user.plan !== "ultra" && (user.coins ?? 0) < COIN_COSTS.quizGenerate && (
+              <p className="text-xs text-destructive text-center mt-1">Not enough coins. You have {user.coins ?? 0} coins.</p>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

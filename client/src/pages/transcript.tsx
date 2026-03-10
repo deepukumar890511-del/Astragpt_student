@@ -12,6 +12,7 @@ import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useUser } from "@/hooks/use-user";
 import { AppLayout } from "@/components/AppLayout";
+import { COIN_COSTS } from "@shared/schema";
 import {
   Youtube, Copy, Languages, Clock, Lock, AlertCircle,
   CheckCircle, Loader2, FileText, Globe,
@@ -113,10 +114,6 @@ export default function TranscriptPage() {
   }
 
   function handleGenerate() {
-    if (summaryLang !== "hi" && !user) {
-      setShowLoginModal(true);
-      return;
-    }
     if (!videoUrl.trim()) {
       toast({ title: "Please enter a YouTube URL", variant: "destructive" });
       return;
@@ -202,21 +199,26 @@ export default function TranscriptPage() {
             </div>
 
             {/* Generate Button */}
-            <div className="flex items-center gap-3">
-              <Button
-                onClick={handleGenerate}
-                disabled={!videoUrl.trim() || transcriptMutation.isPending}
-                className="sm:w-auto w-full"
-                data-testid="button-generate"
-              >
-                {transcriptMutation.isPending ? (
-                  <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Generating...</>
-                ) : (
-                  <><Youtube className="w-4 h-4 mr-2" />Generate Transcript</>
+            <div className="space-y-2">
+              <div className="flex items-center gap-3">
+                <Button
+                  onClick={handleGenerate}
+                  disabled={!videoUrl.trim() || transcriptMutation.isPending || (user?.plan !== "ultra" && (user?.coins ?? 0) < COIN_COSTS.youtubeTranscript)}
+                  className="sm:w-auto w-full"
+                  data-testid="button-generate"
+                >
+                  {transcriptMutation.isPending ? (
+                    <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Generating...</>
+                  ) : (
+                    <><Youtube className="w-4 h-4 mr-2" />Generate Transcript<Badge variant="secondary" className="ml-2 text-xs">{COIN_COSTS.youtubeTranscript} coins</Badge></>
+                  )}
+                </Button>
+                {transcriptMutation.isPending && (
+                  <p className="text-xs text-muted-foreground">Fetching transcript and generating AI summary...</p>
                 )}
-              </Button>
-              {transcriptMutation.isPending && (
-                <p className="text-xs text-muted-foreground">Fetching transcript and generating AI summary...</p>
+              </div>
+              {user && user.plan !== "ultra" && (user.coins ?? 0) < COIN_COSTS.youtubeTranscript && (
+                <p className="text-xs text-destructive">Not enough coins. You have {user.coins ?? 0} coins.</p>
               )}
             </div>
           </CardContent>
