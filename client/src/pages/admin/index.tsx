@@ -344,7 +344,15 @@ export default function AdminPage() {
                             <p className="font-medium text-foreground">{p.userName}</p>
                             <p className="text-xs text-muted-foreground">{p.userEmail}</p>
                           </td>
-                          <td className="p-3"><Badge className={cn("capitalize text-xs", planColors[p.plan])}>{p.plan}</Badge></td>
+                          <td className="p-3">
+                            {p.plan.startsWith("coins_") ? (
+                              <Badge className="text-xs bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
+                                🪙 {parseInt(p.plan.split("_")[1]).toLocaleString()} coins
+                              </Badge>
+                            ) : (
+                              <Badge className={cn("capitalize text-xs", planColors[p.plan])}>{p.plan}</Badge>
+                            )}
+                          </td>
                           <td className="p-3 font-medium text-foreground">₹{p.amount}</td>
                           <td className="p-3 font-mono text-xs text-foreground">{p.utrNumber}</td>
                           <td className="p-3"><Badge className={cn("capitalize text-xs", statusColors[p.status])}>{p.status}</Badge></td>

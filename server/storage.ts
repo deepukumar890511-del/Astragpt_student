@@ -288,7 +288,19 @@ class DatabaseStorage implements IStorage {
       .set({ status: status as any, adminNote: note, reviewedAt: new Date() })
       .where(eq(payments.id, id)).returning();
     if (p && status === "approved") {
-      await db.update(users).set({ plan: p.plan }).where(eq(users.id, p.userId));
+      // Coin pack: plan starts with "coins_" (e.g. "coins_500")
+      if (p.plan.startsWith("coins_")) {
+        const coinAmount = parseInt(p.plan.split("_")[1]) || 0;
+        if (coinAmount > 0) {
+          await this.addCoins(p.userId, coinAmount, "coin_pack_purchase", `Coin pack purchase: ${coinAmount} coins (₹${p.amount})`);
+        }
+      } else {
+        // Plan upgrade: update the user's plan and reset coins
+        const { PLAN_COINS } = await import("@shared/schema");
+        const newCoins = PLAN_COINS[p.plan] ?? 0;
+        await db.update(users).set({ plan: p.plan, coins: newCoins }).where(eq(users.id, p.userId));
+        await this.createNotification(p.userId, `Your ${p.plan} plan is now active! You have ${newCoins.toLocaleString()} coins.`, "plan_activated");
+      }
     }
     return p;
   }
