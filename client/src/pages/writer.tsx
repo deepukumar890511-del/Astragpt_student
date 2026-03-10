@@ -2,15 +2,14 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { AppLayout } from "@/components/AppLayout";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { useUser } from "@/hooks/use-user";
+import { MarkdownRenderer } from "@/components/MarkdownRenderer";
 import { Link } from "wouter";
-import { Wand2, Copy, Download, Sparkles } from "lucide-react";
+import { Wand2, Copy, Sparkles, Eye, Edit3 } from "lucide-react";
 
 const CONTENT_TYPES = [
   "Blog Post", "YouTube Script", "Email", "Social Media Post",
@@ -28,6 +27,7 @@ export default function WriterPage() {
   const [tone, setTone] = useState("Professional");
   const [length, setLength] = useState("medium");
   const [output, setOutput] = useState("");
+  const [previewMode, setPreviewMode] = useState(true);
 
   const generateMutation = useMutation({
     mutationFn: async () => {
@@ -141,19 +141,40 @@ export default function WriterPage() {
               <label className="text-sm font-medium text-foreground">Generated Content</label>
               {output && (
                 <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPreviewMode(!previewMode)}
+                    data-testid="button-toggle-preview"
+                  >
+                    {previewMode ? (
+                      <><Edit3 className="w-3.5 h-3.5 mr-1" />Edit</>
+                    ) : (
+                      <><Eye className="w-3.5 h-3.5 mr-1" />Preview</>
+                    )}
+                  </Button>
                   <Button variant="outline" size="sm" onClick={copyOutput} data-testid="button-copy-content">
                     <Copy className="w-3.5 h-3.5 mr-1" />Copy
                   </Button>
                 </div>
               )}
             </div>
-            <Textarea
-              value={output}
-              onChange={(e) => setOutput(e.target.value)}
-              className="flex-1 min-h-[350px] resize-none"
-              placeholder="Your generated content will appear here..."
-              data-testid="output-writer-content"
-            />
+            {output && previewMode ? (
+              <div
+                className="flex-1 min-h-[350px] rounded-md border border-input bg-background px-3 py-3 overflow-y-auto"
+                data-testid="output-writer-content"
+              >
+                <MarkdownRenderer content={output} />
+              </div>
+            ) : (
+              <Textarea
+                value={output}
+                onChange={(e) => { setOutput(e.target.value); setPreviewMode(false); }}
+                className="flex-1 min-h-[350px] resize-none"
+                placeholder="Your generated content will appear here..."
+                data-testid="output-writer-content"
+              />
+            )}
           </div>
         </div>
       </div>

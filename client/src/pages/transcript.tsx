@@ -17,6 +17,7 @@ import {
   CheckCircle, Loader2, FileText, Globe,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { MarkdownRenderer } from "@/components/MarkdownRenderer";
 
 const LANGUAGES = [
   { code: "hi", label: "Hindi", nativeName: "हिंदी" },
@@ -299,8 +300,12 @@ export default function TranscriptPage() {
                       <Copy className="w-3.5 h-3.5 mr-1" />Copy
                     </Button>
                   </div>
-                  <div className="bg-muted rounded-lg p-4 text-sm text-foreground whitespace-pre-wrap leading-relaxed min-h-32" data-testid="output-summary">
-                    {summary || "Summary not available"}
+                  <div className="bg-muted rounded-lg p-4 min-h-32" data-testid="output-summary">
+                    {summary ? (
+                      <MarkdownRenderer content={summary} />
+                    ) : (
+                      <p className="text-sm text-muted-foreground">Summary not available</p>
+                    )}
                   </div>
                 </TabsContent>
 

@@ -10,6 +10,11 @@ import HomePage from "@/pages/home";
 import LoginPage from "@/pages/login";
 import RegisterPage from "@/pages/register";
 import PricingPage from "@/pages/pricing";
+import PrivacyPage from "@/pages/privacy";
+import TermsPage from "@/pages/terms";
+import ContactPage from "@/pages/contact";
+import FeedbackPage from "@/pages/feedback";
+import ReportErrorPage from "@/pages/report-error";
 
 // App pages (with sidebar)
 import DashboardPage from "@/pages/dashboard";
@@ -46,6 +51,11 @@ function Router() {
       <Route path="/register" component={RegisterPage} />
       <Route path="/pricing" component={PricingPage} />
       <Route path="/payment" component={PaymentPage} />
+      <Route path="/privacy" component={PrivacyPage} />
+      <Route path="/terms" component={TermsPage} />
+      <Route path="/contact" component={ContactPage} />
+      <Route path="/feedback" component={FeedbackPage} />
+      <Route path="/report-error" component={ReportErrorPage} />
 
       {/* App (sidebar) */}
       <Route path="/dashboard" component={DashboardPage} />

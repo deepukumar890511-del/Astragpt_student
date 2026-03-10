@@ -907,5 +907,48 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     res.json(logs);
   });
 
+  // ─── Contact / Feedback / Error Reports ───────────────────────────────────
+  app.post("/api/contact", async (req, res) => {
+    const { name, email, subject, message } = req.body;
+    if (!message) return res.status(400).json({ message: "Message is required" });
+    await storage.createFeedback({
+      name: name || null,
+      email: email || null,
+      category: "contact",
+      message: subject ? `[${subject}] ${message}` : message,
+      rating: 5,
+      userId: (req as any).currentUser?.id || null,
+    });
+    res.json({ success: true });
+  });
+
+  app.post("/api/feedback", async (req, res) => {
+    const { name, email, rating, category, message } = req.body;
+    if (!message) return res.status(400).json({ message: "Message is required" });
+    await storage.createFeedback({
+      name: name || null,
+      email: email || null,
+      rating: rating || 5,
+      category: category || "general",
+      message,
+      userId: (req as any).currentUser?.id || null,
+    });
+    res.json({ success: true });
+  });
+
+  app.post("/api/report-error", async (req, res) => {
+    const { name, email, page, description, steps } = req.body;
+    if (!description) return res.status(400).json({ message: "Description is required" });
+    await storage.createErrorReport({
+      name: name || null,
+      email: email || null,
+      page: page || null,
+      description,
+      steps: steps || null,
+      userId: (req as any).currentUser?.id || null,
+    });
+    res.json({ success: true });
+  });
+
   return httpServer;
 }

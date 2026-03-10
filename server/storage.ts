@@ -4,7 +4,7 @@ import pg from "pg";
 import {
   users, chats, chatMessages, payments, adminSettings, apiModules,
   notes, documents, flashcards, quizzes, mindMaps, workspaces, workspaceMembers,
-  featureToggles, usageLogs,
+  featureToggles, usageLogs, feedback, errorReports,
   type User, type InsertUser, type Chat, type ChatMessage,
   type Payment, type ApiModule, type Note, type Document,
   type Flashcard, type Quiz, type MindMap, type Workspace, type FeatureToggle,
@@ -93,6 +93,10 @@ export interface IStorage {
   // Logs
   logAction(userId: number | null, action: string, details?: string, ip?: string): Promise<void>;
   getUsageLogs(limit?: number): Promise<any[]>;
+
+  // Feedback & Error Reports
+  createFeedback(data: any): Promise<any>;
+  createErrorReport(data: any): Promise<any>;
 }
 
 class DatabaseStorage implements IStorage {
@@ -366,6 +370,16 @@ class DatabaseStorage implements IStorage {
   // ─── Logs ────────────────────────────────────────────────────────────
   async logAction(userId: number | null, action: string, details?: string, ip?: string) {
     await db.insert(usageLogs).values({ userId, action, details, ipAddress: ip });
+  }
+
+  async createFeedback(data: any) {
+    const [row] = await db.insert(feedback).values(data).returning();
+    return row;
+  }
+
+  async createErrorReport(data: any) {
+    const [row] = await db.insert(errorReports).values(data).returning();
+    return row;
   }
 
   async getUsageLogs(limit = 100) {

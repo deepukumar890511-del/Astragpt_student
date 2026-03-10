@@ -57,10 +57,11 @@ export default function Footer() {
             <ul className="space-y-2.5">
               {[
                 { label: "Pricing", href: "/pricing" },
-                { label: "Login", href: "/login" },
-                { label: "Register", href: "/register" },
+                { label: "Contact Us", href: "/contact" },
                 { label: "Privacy Policy", href: "/privacy" },
                 { label: "Terms of Service", href: "/terms" },
+                { label: "Give Feedback", href: "/feedback" },
+                { label: "Report a Bug", href: "/report-error" },
               ].map((item) => (
                 <li key={item.href}>
                   <Link href={item.href} className="text-sm text-muted-foreground hover:text-foreground transition-colors">

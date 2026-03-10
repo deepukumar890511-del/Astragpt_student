@@ -46,6 +46,8 @@ export default function AdminPage() {
   const [editUser, setEditUser] = useState<any>(null);
   const [newModule, setNewModule] = useState({ name: "", endpoint: "", apiKey: "", provider: "", description: "" });
   const [showAddModule, setShowAddModule] = useState(false);
+  const [editModule, setEditModule] = useState<any>(null);
+  const [showApiKey, setShowApiKey] = useState(false);
   const [settings, setSettings] = useState<Record<string, string>>({});
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [paymentNote, setPaymentNote] = useState<Record<number, string>>({});
@@ -116,6 +118,18 @@ export default function AdminPage() {
       return res.json();
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/admin/api-modules"] }),
+  });
+
+  const updateModuleMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await apiRequest("PATCH", `/api/admin/api-modules/${data.id}`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/api-modules"] });
+      setEditModule(null);
+      toast({ title: "Module updated!" });
+    },
   });
 
   const deleteModuleMutation = useMutation({
@@ -381,12 +395,19 @@ export default function AdminPage() {
                       <p className="text-xs text-muted-foreground font-mono mt-0.5">{m.endpoint}</p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Badge className={cn("text-xs", m.status === "active" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600")}>
+                      <Badge className={cn("text-xs", m.status === "active" ? "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300" : "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400")}>
                         {m.status}
                       </Badge>
                       <Button size="sm" variant="ghost" className="h-7 px-2"
-                        onClick={() => toggleModuleMutation.mutate({ id: m.id, status: m.status === "active" ? "disabled" : "active" })}>
+                        onClick={() => toggleModuleMutation.mutate({ id: m.id, status: m.status === "active" ? "disabled" : "active" })}
+                        title={m.status === "active" ? "Disable" : "Enable"}>
                         <ToggleLeft className="w-4 h-4" />
+                      </Button>
+                      <Button size="sm" variant="ghost" className="h-7 px-2 text-primary hover:text-primary"
+                        onClick={() => { setEditModule({ ...m }); setShowApiKey(false); }}
+                        data-testid={`button-edit-module-${m.id}`}
+                        title="Edit module">
+                        <Edit className="w-3.5 h-3.5" />
                       </Button>
                       <Button size="sm" variant="ghost" className="h-7 px-2 text-destructive hover:text-destructive"
                         onClick={() => deleteModuleMutation.mutate(m.id)}>
@@ -590,6 +611,64 @@ export default function AdminPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Edit Module Dialog */}
+      {editModule && (
+        <Dialog open={!!editModule} onOpenChange={() => setEditModule(null)}>
+          <DialogContent>
+            <DialogHeader><DialogTitle>Edit API Module</DialogTitle></DialogHeader>
+            <div className="space-y-3">
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">Module Name</label>
+                <Input value={editModule.name} onChange={(e) => setEditModule({ ...editModule, name: e.target.value })} data-testid="input-edit-module-name" />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">Provider</label>
+                <Input value={editModule.provider || ""} onChange={(e) => setEditModule({ ...editModule, provider: e.target.value })} placeholder="e.g. OpenAI, OpenRouter" />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">API Endpoint URL</label>
+                <Input value={editModule.endpoint || ""} onChange={(e) => setEditModule({ ...editModule, endpoint: e.target.value })} placeholder="https://api.example.com/v1" />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">API Key</label>
+                <div className="flex gap-2">
+                  <Input
+                    type={showApiKey ? "text" : "password"}
+                    value={editModule.apiKey || ""}
+                    onChange={(e) => setEditModule({ ...editModule, apiKey: e.target.value })}
+                    placeholder="Enter API key"
+                    className="flex-1"
+                  />
+                  <Button type="button" variant="outline" size="icon" onClick={() => setShowApiKey(!showApiKey)} className="flex-shrink-0">
+                    <Eye className="w-4 h-4" />
+                  </Button>
+                </div>
+              </div>
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">Description</label>
+                <Input value={editModule.description || ""} onChange={(e) => setEditModule({ ...editModule, description: e.target.value })} />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1 block">Status</label>
+                <Select value={editModule.status} onValueChange={(v) => setEditModule({ ...editModule, status: v })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="active">Active</SelectItem>
+                    <SelectItem value="disabled">Disabled</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setEditModule(null)}>Cancel</Button>
+              <Button onClick={() => updateModuleMutation.mutate(editModule)} disabled={!editModule.name || updateModuleMutation.isPending} data-testid="button-confirm-edit-module">
+                {updateModuleMutation.isPending ? "Saving..." : "Save Changes"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </AppLayout>
   );
 }

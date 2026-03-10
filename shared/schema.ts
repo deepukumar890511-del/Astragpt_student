@@ -216,6 +216,39 @@ export const insertPaymentSchema = createInsertSchema(payments).omit({ id: true,
 export const insertApiModuleSchema = createInsertSchema(apiModules).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertWorkspaceSchema = createInsertSchema(workspaces).omit({ id: true, createdAt: true });
 
+// Feedback
+export const feedback = pgTable("feedback", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
+  name: text("name"),
+  email: text("email"),
+  rating: integer("rating").notNull().default(5),
+  category: text("category").notNull().default("general"),
+  message: text("message").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertFeedbackSchema = createInsertSchema(feedback).omit({ id: true, createdAt: true });
+export type Feedback = typeof feedback.$inferSelect;
+export type InsertFeedback = z.infer<typeof insertFeedbackSchema>;
+
+// Error Reports
+export const errorReports = pgTable("error_reports", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
+  name: text("name"),
+  email: text("email"),
+  page: text("page"),
+  description: text("description").notNull(),
+  steps: text("steps"),
+  status: text("status").notNull().default("open"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertErrorReportSchema = createInsertSchema(errorReports).omit({ id: true, createdAt: true, status: true });
+export type ErrorReport = typeof errorReports.$inferSelect;
+export type InsertErrorReport = z.infer<typeof insertErrorReportSchema>;
+
 export const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(6),

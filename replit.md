@@ -10,6 +10,13 @@ A full-featured AI productivity and learning platform similar to NoteGPT, built 
 - **AI**: OpenRouter API (Qwen3 primary, Nemotron fallback) + OpenAI for images
 - **Transcripts**: yt-dlp (system package, v2026.03.03) for YouTube caption extraction
 
+## Key Features
+- **Markdown Rendering**: `react-markdown` + `remark-gfm` via `MarkdownRenderer` component — used in Chat (AI responses), AI Writer output (Preview mode), Transcript summary
+- **Chat**: Optimistic UI (message shows instantly), animated typing indicator, mobile sidebar toggle, proper dark mode colors
+- **Public Pages**: /privacy, /terms, /contact, /feedback, /report-error — all with working backend routes
+- **Admin**: API module edit (pencil icon → modal with all fields including masked API key with reveal toggle)
+- **DB Tables**: `feedback` and `error_reports` for storing form submissions
+
 ## Stack
 - `shared/schema.ts` — Drizzle schema + Zod insert schemas + TypeScript types
 - `server/storage.ts` — Database storage interface (IStorage + DatabaseStorage)
