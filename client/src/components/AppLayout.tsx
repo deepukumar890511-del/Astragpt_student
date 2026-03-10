@@ -274,20 +274,20 @@ export function AppLayout({ children }: Props) {
               {section.items.map((item) => {
                 const active = location === item.href || location.startsWith(item.href + "/");
                 return (
-                  <Link key={item.href} href={item.href}>
-                    <a
-                      onClick={() => setSidebarOpen(false)}
-                      className={cn(
-                        "flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all",
-                        active
-                          ? "bg-primary/10 text-primary"
-                          : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-                      )}
-                      data-testid={`nav-link-${item.label.toLowerCase().replace(/\s+/g, "-")}`}
-                    >
-                      <item.icon className="w-4 h-4 flex-shrink-0" />
-                      {item.label}
-                    </a>
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setSidebarOpen(false)}
+                    className={cn(
+                      "flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all",
+                      active
+                        ? "bg-primary/10 text-primary"
+                        : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                    )}
+                    data-testid={`nav-link-${item.label.toLowerCase().replace(/\s+/g, "-")}`}
+                  >
+                    <item.icon className="w-4 h-4 flex-shrink-0" />
+                    {item.label}
                   </Link>
                 );
               })}
