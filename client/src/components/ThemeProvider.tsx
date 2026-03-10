@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 
-type Theme = "dark" | "light";
+export type Theme = "dark" | "light" | "midnight" | "amber";
+
 type ThemeContextType = {
   theme: Theme;
   toggleTheme: () => void;
@@ -23,7 +24,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const root = document.documentElement;
-    root.classList.remove("dark", "light");
+    root.classList.remove("dark", "light", "midnight", "amber");
     root.classList.add(theme);
     localStorage.setItem("astragpt-theme", theme);
   }, [theme]);

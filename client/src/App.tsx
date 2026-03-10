@@ -31,6 +31,8 @@ import MindMapPage from "@/pages/mindmap";
 import PaymentPage from "@/pages/payment";
 import SettingsPage from "@/pages/settings";
 import AdminPage from "@/pages/admin/index";
+import ThumbnailPage from "@/pages/thumbnail";
+import AgentsPage from "@/pages/agents";
 
 function Router() {
   const { user, isLoading } = useUser();
@@ -63,6 +65,8 @@ function Router() {
       <Route path="/tools/transcript" component={TranscriptPage} />
       <Route path="/tools/writer" component={WriterPage} />
       <Route path="/tools/image" component={ImageGenPage} />
+      <Route path="/tools/thumbnail" component={ThumbnailPage} />
+      <Route path="/tools/agents" component={AgentsPage} />
       <Route path="/notes" component={NotesPage} />
       <Route path="/notes/:id" component={NoteDetailPage} />
       <Route path="/documents" component={DocumentsPage} />

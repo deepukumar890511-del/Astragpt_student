@@ -24,12 +24,31 @@ export const users = pgTable("users", {
   isActive: boolean("is_active").notNull().default(true),
   isBanned: boolean("is_banned").notNull().default(false),
   theme: text("theme").notNull().default("light"),
+  avatarEmoji: text("avatar_emoji").default(""),
+  coins: integer("coins").notNull().default(100),
   dailySummaryCount: integer("daily_summary_count").notNull().default(0),
   dailySummaryDate: timestamp("daily_summary_date"),
   totalSummaries: integer("total_summaries").notNull().default(0),
   totalDocuments: integer("total_documents").notNull().default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
+
+// Custom Agents
+export const customAgents = pgTable("custom_agents", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  description: text("description"),
+  systemPrompt: text("system_prompt").notNull(),
+  model: text("model").notNull().default("qwen/qwen3-next-80b-a3b-instruct:free"),
+  icon: text("icon").notNull().default("🤖"),
+  isPublic: boolean("is_public").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertCustomAgentSchema = createInsertSchema(customAgents).omit({ id: true, createdAt: true });
+export type CustomAgent = typeof customAgents.$inferSelect;
+export type InsertCustomAgent = z.infer<typeof insertCustomAgentSchema>;
 
 // Workspaces
 export const workspaces = pgTable("workspaces", {
@@ -56,6 +75,7 @@ export const chats = pgTable("chats", {
   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   title: text("title").notNull().default("New Chat"),
   documentId: integer("document_id"),
+  agentId: integer("agent_id"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -65,6 +85,7 @@ export const chatMessages = pgTable("chat_messages", {
   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   message: text("message").notNull(),
   response: text("response"),
+  model: text("model"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -283,11 +304,11 @@ export const PLAN_PRICES: Record<string, number> = {
 };
 
 export const PLAN_FEATURES: Record<string, string[]> = {
-  free: ["Hindi transcripts", "5 summaries/day", "AI chat (10 msgs/day)", "3 notes"],
-  basic: ["All languages", "50 summaries/day", "AI chat (100 msgs/day)", "Unlimited notes", "Document upload"],
-  pro: ["Unlimited summaries", "AI chat (500 msgs/day)", "Script generator", "Flashcards & Quizzes", "Mind maps"],
-  premium: ["Everything in Pro", "Image generator", "Workspace (5 members)", "Priority support", "Export to PDF/DOCX"],
-  ultra: ["Unlimited everything", "API access", "Unlimited workspaces", "Dedicated support", "White-label"],
+  free: ["100 free coins", "Hindi transcripts", "5 summaries/day", "AI chat (10 msgs/day)", "3 notes"],
+  basic: ["500 coins/month", "All languages", "50 summaries/day", "AI chat (100 msgs/day)", "Unlimited notes", "Document upload"],
+  pro: ["2000 coins/month", "Unlimited summaries", "AI chat (500 msgs/day)", "Script generator", "Flashcards & Quizzes", "Mind maps"],
+  premium: ["10000 coins/month", "Everything in Pro", "Image generator", "Workspace (5 members)", "Priority support"],
+  ultra: ["Unlimited coins", "Unlimited everything", "API access", "Unlimited workspaces", "Dedicated support"],
 };
 
 export const PLAN_LIMITS: Record<string, { dailySummaries: number; documents: number; chatMessages: number }> = {
@@ -296,6 +317,24 @@ export const PLAN_LIMITS: Record<string, { dailySummaries: number; documents: nu
   pro: { dailySummaries: -1, documents: 100, chatMessages: 500 },
   premium: { dailySummaries: -1, documents: -1, chatMessages: -1 },
   ultra: { dailySummaries: -1, documents: -1, chatMessages: -1 },
+};
+
+export const PLAN_COINS: Record<string, number> = {
+  free: 100,
+  basic: 500,
+  pro: 2000,
+  premium: 10000,
+  ultra: 999999,
+};
+
+export const COIN_COSTS: Record<string, number> = {
+  youtubeTranscript: 10,
+  thumbnailGenerate: 40,
+  imageGenerate: 30,
+  documentSummary: 20,
+  chatMessage: 1,
+  quizGenerate: 15,
+  flashcardGenerate: 15,
 };
 
 export const DEFAULT_FEATURES = [
@@ -307,4 +346,11 @@ export const DEFAULT_FEATURES = [
   { key: "mind_maps", label: "Mind Maps", description: "Generate mind maps" },
   { key: "ai_detector", label: "AI Content Detector", description: "Detect AI-generated content" },
   { key: "ai_image_gen", label: "AI Image Generator", description: "Generate images with AI" },
+];
+
+export const AI_MODELS = [
+  { id: "qwen/qwen3-next-80b-a3b-instruct:free", name: "Qwen3 80B", badge: "Smart" },
+  { id: "nvidia/nemotron-3-nano-30b-a3b:free", name: "Nemotron 30B", badge: "Fast" },
+  { id: "meta-llama/llama-4-scout:free", name: "Llama 4 Scout", badge: "Creative" },
+  { id: "deepseek/deepseek-r1:free", name: "DeepSeek R1", badge: "Reasoning" },
 ];

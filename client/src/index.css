@@ -106,6 +106,106 @@
   --shadow-2xl: 0px 24px 64px 0px rgba(0,0,0,0.55);
 }
 
+/* MIDNIGHT THEME — Deep space blue/indigo */
+.midnight {
+  --button-outline: rgba(150,180,255, .12);
+  --badge-outline: rgba(150,180,255, .08);
+  --opaque-button-border-intensity: 15;
+  --elevate-1: rgba(100,120,255, .04);
+  --elevate-2: rgba(100,120,255, .08);
+  --background: 240 35% 6%;
+  --foreground: 230 60% 92%;
+  --border: 240 30% 14%;
+  --card: 240 35% 8%;
+  --card-foreground: 230 60% 92%;
+  --card-border: 240 30% 15%;
+  --sidebar: 240 35% 7%;
+  --sidebar-foreground: 230 60% 92%;
+  --sidebar-border: 240 30% 13%;
+  --sidebar-primary: 252 90% 68%;
+  --sidebar-primary-foreground: 240 35% 8%;
+  --sidebar-accent: 240 30% 13%;
+  --sidebar-accent-foreground: 230 60% 92%;
+  --sidebar-ring: 252 90% 68%;
+  --popover: 240 35% 8%;
+  --popover-foreground: 230 60% 92%;
+  --popover-border: 240 30% 14%;
+  --primary: 252 90% 68%;
+  --primary-foreground: 240 35% 8%;
+  --secondary: 240 30% 13%;
+  --secondary-foreground: 230 60% 92%;
+  --muted: 240 30% 12%;
+  --muted-foreground: 230 30% 55%;
+  --accent: 240 30% 14%;
+  --accent-foreground: 230 60% 92%;
+  --destructive: 0 63% 55%;
+  --destructive-foreground: 210 40% 98%;
+  --input: 240 30% 15%;
+  --ring: 252 90% 68%;
+  --chart-1: 252 90% 68%;
+  --chart-2: 180 70% 45%;
+  --chart-3: 290 80% 65%;
+  --chart-4: 35 92% 55%;
+  --chart-5: 340 75% 60%;
+  --shadow-2xs: 0px 1px 3px 0px rgba(0,0,0,0.4);
+  --shadow-xs: 0px 1px 4px 0px rgba(0,0,0,0.45);
+  --shadow-sm: 0px 2px 8px 0px rgba(0,0,0,0.45);
+  --shadow-md: 0px 4px 16px 0px rgba(0,0,0,0.5);
+  --shadow-lg: 0px 8px 32px 0px rgba(0,0,0,0.55);
+  --shadow-xl: 0px 16px 48px 0px rgba(0,0,0,0.6);
+  --shadow-2xl: 0px 24px 64px 0px rgba(0,0,0,0.65);
+}
+
+/* AMBER THEME — Warm golden/yellow */
+.amber {
+  --button-outline: rgba(0,0,0, .10);
+  --badge-outline: rgba(0,0,0, .05);
+  --opaque-button-border-intensity: -8;
+  --elevate-1: rgba(0,0,0, .03);
+  --elevate-2: rgba(0,0,0, .08);
+  --background: 40 40% 97%;
+  --foreground: 30 50% 12%;
+  --border: 38 30% 87%;
+  --card: 40 50% 99%;
+  --card-foreground: 30 50% 12%;
+  --card-border: 38 30% 90%;
+  --sidebar: 40 40% 96%;
+  --sidebar-foreground: 30 50% 12%;
+  --sidebar-border: 38 30% 88%;
+  --sidebar-primary: 38 97% 48%;
+  --sidebar-primary-foreground: 30 50% 12%;
+  --sidebar-accent: 38 30% 91%;
+  --sidebar-accent-foreground: 30 50% 12%;
+  --sidebar-ring: 38 97% 48%;
+  --popover: 40 50% 99%;
+  --popover-foreground: 30 50% 12%;
+  --popover-border: 38 30% 89%;
+  --primary: 38 97% 48%;
+  --primary-foreground: 30 50% 10%;
+  --secondary: 38 30% 90%;
+  --secondary-foreground: 30 50% 12%;
+  --muted: 38 20% 93%;
+  --muted-foreground: 30 20% 45%;
+  --accent: 38 25% 91%;
+  --accent-foreground: 30 50% 12%;
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 210 40% 98%;
+  --input: 38 30% 82%;
+  --ring: 38 97% 48%;
+  --chart-1: 38 97% 48%;
+  --chart-2: 142 76% 36%;
+  --chart-3: 262 83% 58%;
+  --chart-4: 200 92% 47%;
+  --chart-5: 340 82% 52%;
+  --shadow-2xs: 0px 1px 3px 0px rgba(0,0,0,0.06);
+  --shadow-xs: 0px 1px 4px 0px rgba(0,0,0,0.08);
+  --shadow-sm: 0px 2px 8px 0px rgba(0,0,0,0.08);
+  --shadow-md: 0px 4px 16px 0px rgba(0,0,0,0.1);
+  --shadow-lg: 0px 8px 32px 0px rgba(0,0,0,0.12);
+  --shadow-xl: 0px 16px 48px 0px rgba(0,0,0,0.14);
+  --shadow-2xl: 0px 24px 64px 0px rgba(0,0,0,0.16);
+}
+
 @layer base {
   * {
     @apply border-border;

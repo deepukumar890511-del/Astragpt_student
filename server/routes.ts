@@ -87,13 +87,19 @@ function generateDemoResponse(prompt: string): string {
 
 // ─── OpenRouter AI (primary + fallback model) ────────────────────────────────
 const OPENROUTER_KEY = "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";
-const AI_MODELS = ["qwen/qwen3-next-80b-a3b-instruct:free", "nvidia/nemotron-3-nano-30b-a3b:free"];
+const DEFAULT_AI_MODELS = ["qwen/qwen3-next-80b-a3b-instruct:free", "nvidia/nemotron-3-nano-30b-a3b:free", "meta-llama/llama-4-scout:free", "deepseek/deepseek-r1:free"];
 
-async function callOpenRouter(prompt: string, systemPrompt?: string): Promise<string> {
+async function callOpenRouter(prompt: string, systemPrompt?: string, preferredModel?: string): Promise<string> {
   const messages: any[] = [];
   if (systemPrompt) messages.push({ role: "system", content: systemPrompt });
   messages.push({ role: "user", content: prompt });
-  for (const model of AI_MODELS) {
+
+  // Build model order: preferred model first, then defaults
+  const modelOrder = preferredModel
+    ? [preferredModel, ...DEFAULT_AI_MODELS.filter((m) => m !== preferredModel)]
+    : DEFAULT_AI_MODELS;
+
+  for (const model of modelOrder) {
     try {
       const resp = await fetch("https://openrouter.ai/api/v1/chat/completions", {
         method: "POST",
@@ -118,6 +124,11 @@ async function callOpenRouter(prompt: string, systemPrompt?: string): Promise<st
     }
   }
   throw new Error("All AI models failed. Please try again later.");
+}
+
+// ─── Pollinations.ai image URL builder (free, no API key needed) ─────────────
+function buildPollinationsUrl(prompt: string, width = 512, height = 512): string {
+  return `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${width}&height=${height}&nologo=true&model=flux&seed=${Math.floor(Math.random() * 99999)}`;
 }
 
 // ─── Extract YouTube video ID ─────────────────────────────────────────────────
@@ -412,8 +423,11 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
 
   app.patch("/api/user/profile", requireAuth, async (req, res) => {
     try {
-      const { name } = req.body;
-      const user = await storage.updateUser(req.session.userId!, { name });
+      const { name, avatarEmoji } = req.body;
+      const updateData: any = {};
+      if (name !== undefined) updateData.name = name;
+      if (avatarEmoji !== undefined) updateData.avatarEmoji = avatarEmoji;
+      const user = await storage.updateUser(req.session.userId!, updateData);
       if (!user) return res.status(404).json({ message: "User not found" });
       const { password: _, ...safe } = user;
       res.json(safe);
@@ -456,9 +470,23 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
 
   app.post("/api/chats/:id/messages", requireAuth, async (req, res) => {
     try {
-      const { message } = req.body;
+      const { message, model, agentId } = req.body;
       const settings = await storage.getSettings();
-      const response = await callAI(message, settings, "You are AstraGpt, a helpful AI assistant for students and professionals. Be concise, accurate, and educational.");
+
+      // Check if using custom agent for system prompt
+      let systemPrompt = "You are AstraGpt, a helpful AI assistant for students and professionals. Be concise, accurate, and educational.";
+      if (agentId) {
+        const agent = await storage.getCustomAgent(parseInt(agentId));
+        if (agent) systemPrompt = agent.systemPrompt;
+      }
+
+      // Deduct coin for chat message (1 coin per message)
+      const user = await storage.getUser(req.session.userId!);
+      if (user && user.plan !== "ultra" && user.coins > 0) {
+        await storage.deductCoins(req.session.userId!, 1);
+      }
+
+      const response = await callOpenRouter(message, systemPrompt, model);
       const msg = await storage.createChatMessage(parseInt(req.params.id), req.session.userId!, message, response);
       await storage.logAction(req.session.userId!, "chat_message", `Chat message sent`, req.ip);
       res.json(msg);
@@ -748,19 +776,100 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   app.post("/api/tools/image", requireAuth, async (req, res) => {
     try {
       const { prompt, size } = req.body;
+      if (!prompt) return res.status(400).json({ message: "Prompt required" });
+
+      // Deduct coins for image generation
+      const canGenerate = await storage.deductCoins(req.session.userId!, 30);
+      if (!canGenerate) {
+        const user = await storage.getUser(req.session.userId!);
+        if (!user || user.plan !== "ultra") {
+          return res.status(402).json({ message: "Not enough coins. Please upgrade your plan." });
+        }
+      }
+
       const settings = await storage.getSettings();
       const imgApiKey = settings.image_api_key;
-      if (!imgApiKey) {
-        return res.json({ url: null, message: "Configure image API key in admin settings" });
+
+      // Try OpenAI if configured
+      if (imgApiKey) {
+        try {
+          const resp = await fetch("https://api.openai.com/v1/images/generations", {
+            method: "POST",
+            headers: { Authorization: `Bearer ${imgApiKey}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ prompt, n: 1, size: size || "512x512" }),
+          });
+          const data = await resp.json() as any;
+          if (data.data?.[0]?.url) {
+            await storage.logAction(req.session.userId!, "image_gen", `Image generated: ${prompt.slice(0, 50)}`, req.ip);
+            return res.json({ url: data.data[0].url });
+          }
+        } catch (e: any) { console.error("OpenAI image gen failed:", e.message); }
       }
-      const resp = await fetch("https://api.openai.com/v1/images/generations", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${imgApiKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt, n: 1, size: size || "512x512" }),
-      });
-      const data = await resp.json() as any;
-      res.json({ url: data.data?.[0]?.url || null });
+
+      // Fallback: Pollinations.ai (free, no API key needed)
+      const [w, h] = (size || "512x512").split("x").map(Number);
+      const pollinationsUrl = buildPollinationsUrl(prompt, w || 512, h || 512);
+      await storage.logAction(req.session.userId!, "image_gen", `Image generated via Pollinations: ${prompt.slice(0, 50)}`, req.ip);
+      res.json({ url: pollinationsUrl });
     } catch (e: any) { res.status(500).json({ message: e.message }); }
+  });
+
+  app.post("/api/tools/thumbnail", requireAuth, async (req, res) => {
+    try {
+      const { youtubeUrl, customPrompt, style, videoId } = req.body;
+
+      // Deduct coins for thumbnail generation
+      const canGenerate = await storage.deductCoins(req.session.userId!, 40);
+      if (!canGenerate) {
+        const user = await storage.getUser(req.session.userId!);
+        if (!user || user.plan !== "ultra") {
+          return res.status(402).json({ message: "Not enough coins. Please upgrade your plan." });
+        }
+      }
+
+      let imagePrompt = customPrompt || "";
+      if (!imagePrompt && videoId) {
+        // Build a prompt based on the video context
+        imagePrompt = `${style || "Eye-catching YouTube thumbnail"}, high quality, professional, vibrant colors, bold design, 16:9 aspect ratio, YouTube style thumbnail`;
+      } else if (!imagePrompt) {
+        imagePrompt = `${style || "Eye-catching YouTube thumbnail"}, professional design, bold text space, vibrant colors`;
+      } else {
+        imagePrompt = `${imagePrompt}, ${style || "YouTube thumbnail style"}, professional, high quality`;
+      }
+
+      const url = buildPollinationsUrl(imagePrompt, 1280, 720);
+      await storage.logAction(req.session.userId!, "thumbnail_gen", `Thumbnail generated`, req.ip);
+      res.json({ url });
+    } catch (e: any) { res.status(500).json({ message: e.message }); }
+  });
+
+  // ─── CUSTOM AGENTS ───────────────────────────────────────────────────
+  app.get("/api/agents", requireAuth, async (req, res) => {
+    const agents = await storage.getCustomAgents(req.session.userId!);
+    res.json(agents);
+  });
+
+  app.post("/api/agents", requireAuth, async (req, res) => {
+    try {
+      const { name, description, systemPrompt, model, icon } = req.body;
+      if (!name || !systemPrompt) return res.status(400).json({ message: "Name and system prompt required" });
+      const agent = await storage.createCustomAgent({ userId: req.session.userId!, name, description, systemPrompt, model: model || "qwen/qwen3-next-80b-a3b-instruct:free", icon: icon || "🤖" });
+      res.json(agent);
+    } catch (e: any) { res.status(500).json({ message: e.message }); }
+  });
+
+  app.patch("/api/agents/:id", requireAuth, async (req, res) => {
+    try {
+      const { name, description, systemPrompt, model, icon } = req.body;
+      const agent = await storage.updateCustomAgent(parseInt(req.params.id), req.session.userId!, { name, description, systemPrompt, model, icon });
+      if (!agent) return res.status(404).json({ message: "Agent not found" });
+      res.json(agent);
+    } catch (e: any) { res.status(500).json({ message: e.message }); }
+  });
+
+  app.delete("/api/agents/:id", requireAuth, async (req, res) => {
+    await storage.deleteCustomAgent(parseInt(req.params.id), req.session.userId!);
+    res.json({ success: true });
   });
 
   app.post("/api/tools/detect", requireAuth, async (req, res) => {

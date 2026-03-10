@@ -4,10 +4,11 @@ import pg from "pg";
 import {
   users, chats, chatMessages, payments, adminSettings, apiModules,
   notes, documents, flashcards, quizzes, mindMaps, workspaces, workspaceMembers,
-  featureToggles, usageLogs, feedback, errorReports,
+  featureToggles, usageLogs, feedback, errorReports, customAgents,
   type User, type InsertUser, type Chat, type ChatMessage,
   type Payment, type ApiModule, type Note, type Document,
   type Flashcard, type Quiz, type MindMap, type Workspace, type FeatureToggle,
+  type CustomAgent,
 } from "@shared/schema";
 import bcrypt from "bcryptjs";
 
@@ -97,6 +98,17 @@ export interface IStorage {
   // Feedback & Error Reports
   createFeedback(data: any): Promise<any>;
   createErrorReport(data: any): Promise<any>;
+
+  // Custom Agents
+  getCustomAgents(userId: number): Promise<CustomAgent[]>;
+  getCustomAgent(id: number): Promise<CustomAgent | undefined>;
+  createCustomAgent(data: any): Promise<CustomAgent>;
+  updateCustomAgent(id: number, userId: number, data: any): Promise<CustomAgent | undefined>;
+  deleteCustomAgent(id: number, userId: number): Promise<void>;
+
+  // Coins
+  deductCoins(userId: number, amount: number): Promise<boolean>;
+  addCoins(userId: number, amount: number): Promise<void>;
 }
 
 class DatabaseStorage implements IStorage {
@@ -380,6 +392,44 @@ class DatabaseStorage implements IStorage {
   async createErrorReport(data: any) {
     const [row] = await db.insert(errorReports).values(data).returning();
     return row;
+  }
+
+  // ─── Custom Agents ───────────────────────────────────────────────────
+  async getCustomAgents(userId: number) {
+    return db.select().from(customAgents).where(eq(customAgents.userId, userId)).orderBy(desc(customAgents.createdAt));
+  }
+
+  async getCustomAgent(id: number) {
+    const [a] = await db.select().from(customAgents).where(eq(customAgents.id, id));
+    return a;
+  }
+
+  async createCustomAgent(data: any) {
+    const [a] = await db.insert(customAgents).values(data).returning();
+    return a;
+  }
+
+  async updateCustomAgent(id: number, userId: number, data: any) {
+    const [a] = await db.update(customAgents).set(data).where(and(eq(customAgents.id, id), eq(customAgents.userId, userId))).returning();
+    return a;
+  }
+
+  async deleteCustomAgent(id: number, userId: number) {
+    await db.delete(customAgents).where(and(eq(customAgents.id, id), eq(customAgents.userId, userId)));
+  }
+
+  // ─── Coins ───────────────────────────────────────────────────────────
+  async deductCoins(userId: number, amount: number): Promise<boolean> {
+    const user = await this.getUser(userId);
+    if (!user || user.coins < amount) return false;
+    await db.update(users).set({ coins: user.coins - amount }).where(eq(users.id, userId));
+    return true;
+  }
+
+  async addCoins(userId: number, amount: number) {
+    const user = await this.getUser(userId);
+    if (!user) return;
+    await db.update(users).set({ coins: user.coins + amount }).where(eq(users.id, userId));
   }
 
   async getUsageLogs(limit = 100) {

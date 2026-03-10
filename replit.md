@@ -1,13 +1,13 @@
 # AstraGpt — AI Productivity & Learning Platform
 
 ## Overview
-A full-featured AI productivity and learning platform similar to NoteGPT, built with React/TypeScript/Express/PostgreSQL. Features YouTube transcript generation, document summarization, AI chat, notes library, flashcards, quizzes, mind maps, AI writer, image generation, UPI payments, workspace collaboration, and a comprehensive admin panel.
+A full-featured AI productivity and learning platform built with React/TypeScript/Express/PostgreSQL. Features YouTube transcript, document summarizer, AI chat, notes, flashcards, quizzes, mind maps, AI writer, image generator, YouTube thumbnail generator, custom AI agent builder, workspace collaboration, coin/credit system, 4 color themes (light/dark/midnight/amber), 6 user roles, and admin panel.
 
 ## Architecture
 - **Frontend**: React + TypeScript + Vite, TanStack Query, Wouter routing, Shadcn UI, Tailwind CSS
 - **Backend**: Node.js + Express + TypeScript
 - **Database**: PostgreSQL via Drizzle ORM
-- **AI**: OpenRouter API (Qwen3 primary, Nemotron fallback) + OpenAI for images
+- **AI**: OpenRouter API (Qwen3 primary + Nemotron/LLaMA/DeepSeek fallbacks) + Pollinations.ai for images (free, no API key needed)
 - **Transcripts**: yt-dlp (system package, v2026.03.03) for YouTube caption extraction
 
 ## Key Features
@@ -63,14 +63,16 @@ A full-featured AI productivity and learning platform similar to NoteGPT, built 
 - `/mindmap` — AI mind map generator
 - `/tools/transcript` — YouTube transcript tool
 - `/tools/writer` — AI content writer
-- `/tools/image` — AI image generator
-- `/settings` — User profile and settings
+- `/tools/image` — AI image generator (Pollinations.ai, free)
+- `/tools/thumbnail` — YouTube thumbnail generator (Pollinations.ai)
+- `/tools/agents` — Custom AI agent builder (create/edit/delete agents with custom system prompts)
+- `/settings` — User profile, settings, theme picker, emoji avatar
 
 ### Admin
 - `/admin` — Admin panel (users, payments, API modules, feature toggles, workspaces, logs, settings)
 
 ## Database Tables
-- `users` — User accounts with roles, plans, usage stats
+- `users` — User accounts with roles, plans, usage stats, `coins` (default 100), `avatarEmoji`
 - `chat_sessions` — AI chat conversations
 - `chat_messages` — Individual messages
 - `notes` — User notes with AI summaries
@@ -86,6 +88,7 @@ A full-featured AI productivity and learning platform similar to NoteGPT, built 
 - `workspaces` — Collaboration workspaces
 - `workspace_members` — Workspace membership
 - `sessions` — Express session store
+- `custom_agents` — User-defined AI agents with custom system prompts
 
 ## API Endpoints
 - `POST /api/auth/register|login|logout` — Authentication
@@ -103,8 +106,10 @@ A full-featured AI productivity and learning platform similar to NoteGPT, built 
 - `POST /api/mindmaps/generate` — AI mind map generation
 - `POST /api/tools/transcript` — YouTube transcript
 - `POST /api/tools/write` — AI writer
-- `POST /api/tools/image` — Image generation
+- `POST /api/tools/image` — Image generation (Pollinations.ai fallback, coins deducted)
+- `POST /api/tools/thumbnail` — YouTube thumbnail generation (Pollinations.ai, 40 coins)
 - `POST /api/tools/detect` — AI content detector
+- `GET/POST/PATCH/DELETE /api/agents` — Custom AI agent CRUD
 - `POST /api/payments` — Submit UPI payment
 - `GET /api/settings/public` — Public settings
 - Admin endpoints under `/api/admin/*`
@@ -121,8 +126,21 @@ A full-featured AI productivity and learning platform similar to NoteGPT, built 
 - `youtube_tools`, `pdf_tools`, `web_summarizer`, `audio_transcription`
 - `flashcards`, `mind_maps`, `ai_detector`, `ai_image_gen`
 
-## Dark Mode
-ThemeProvider wraps the entire app. Theme stored in localStorage as `astragpt-theme`. Toggle available via AppLayout header and home page navbar.
+## Themes
+ThemeProvider wraps the entire app supporting 4 themes: `light`, `dark`, `midnight`, `amber`. Theme stored in localStorage as `astragpt-theme`. Toggle available via AppLayout user dropdown, home page navbar, and the Settings page theme picker.
+
+## Coin System
+- Users start with 100 coins on registration
+- `COIN_COSTS` in schema.ts: chatMessage=1, imageGenerate=30, thumbnailGenerate=40, youtubeTranscript=10, documentSummary=20, quizGenerate=15, flashcardGenerate=15
+- `ultra` plan users get unlimited (no deduction)
+- Coin balance shown in sidebar bottom section
+- `storage.deductCoins(userId, amount)` returns `boolean` (false = insufficient balance)
+
+## Custom AI Agents
+- Users create agents with: name, icon (emoji), description, system prompt, AI model
+- Agents stored in `custom_agents` DB table with `userId`, `name`, `description`, `systemPrompt`, `model`, `icon`
+- Chat route accepts `agentId` parameter to use agent's system prompt
+- Chat route accepts `model` parameter to select AI model per message
 
 ## Key Notes
 - DB was migrated directly with raw SQL (drizzle-kit push has interactive prompt issue)
